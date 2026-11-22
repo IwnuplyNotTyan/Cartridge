@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"bloomfx.dev/bloom"
+	"bloomfx.dev/bloom/fx"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
@@ -127,10 +128,49 @@ func (m Model) layout() (cw, gw, mw int) {
 // Hovering the settings row swaps the games+metadata panes for the
 // settings panel; Enter moves the focus inside, Esc steps back out.
 func (m Model) View() tea.View {
-	v := m.ui.View(m.width, m.height, bloom.Text(m.renderView()).NoWrap())
+	v := m.ui.View(m.width, m.height, m.bloomView())
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	return v
+}
+
+// bloomView keeps the existing layout calculations but makes each visible
+// pane a Bloom node, so inactive panes can be dimmed independently.
+func (m Model) bloomView() bloom.Child {
+	if !m.ready || m.runView || m.onSettingsRow() {
+		return bloom.Text(m.renderView()).NoWrap()
+	}
+	cw, gw, mw := m.layout()
+	parts := make([]bloom.Child, 0, 5)
+	add := func(p Pane, w int, content string) {
+		if len(parts) > 0 {
+			parts = append(parts, bloom.Fixed(1, bloom.Text(sepStyle.Render(strings.TrimSuffix(strings.Repeat("│\n", m.bodyH()), "\n"))).NoWrap()))
+		}
+		pane := bloom.Fixed(w+1, bloom.Text(content).NoWrap())
+		if m.focus != p {
+			pane = bloom.Fixed(w+1, bloom.Transition(1, bloom.Text(content).NoWrap(), fx.Dim{Amount: 0.45}))
+		}
+		parts = append(parts, pane)
+	}
+	if cw > 0 {
+		add(PaneConsoles, cw, m.renderConsoles(cw))
+	}
+	if gw > 0 {
+		add(PaneGames, gw, m.renderGames(gw))
+	}
+	if mw > 0 {
+		add(PaneMeta, mw, m.renderMetaPane(mw))
+	}
+	body := bloom.Fixed(m.bodyH(), bloom.Row(parts...))
+	bottom := []bloom.Child{body}
+	if m.searching {
+		bottom = append(bottom, bloom.Text(m.renderSearch()).Truncate())
+	}
+	if m.showHelp {
+		bottom = append(bottom, bloom.Text(m.renderHelp()).NoWrap())
+	}
+	bottom = append(bottom, bloom.Text(m.renderInfo()).Truncate())
+	return bloom.Box(appStyle, bloom.Column(bottom...))
 }
 
 func (m Model) renderView() string {
