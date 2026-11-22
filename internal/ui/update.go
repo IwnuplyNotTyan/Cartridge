@@ -152,6 +152,8 @@ func (m Model) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 
 	case tea.KeyPressMsg:
 		return m.updateKey(msg)
+	case tea.PasteMsg:
+		return m.updatePaste(msg)
 	case tea.MouseClickMsg:
 		return m.updateMouse(msg)
 	case tea.MouseWheelMsg:

@@ -454,6 +454,20 @@ func (m Model) updateSettings(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// updatePaste accepts bracketed-paste input for editable settings fields.
+// Newlines are not valid in any of these single-line values (including API
+// keys), so strip their transport delimiters without changing the payload.
+func (m Model) updatePaste(msg tea.PasteMsg) (tea.Model, tea.Cmd) {
+	if !m.settActive || !m.settEditing {
+		return m, nil
+	}
+	text := strings.NewReplacer("\r", "", "\n", "").Replace(msg.Content)
+	if text != "" {
+		m.settBuf = append(m.settBuf, []rune(text)...)
+	}
+	return m, nil
+}
+
 // renderSettingsTabs renders the top tab strip:
 // Language | Recipes | Paths (active tab highlighted).
 func (m Model) renderSettingsTabs(w int) string {

@@ -209,15 +209,18 @@ func (m Model) bloomMetaPane(w int) bloom.Child {
 			value = r.copy
 		}
 		line := value
+		keyed := false
 		switch r.kind {
 		case "title":
 			line = metaVal.Render(value)
 		case "id":
 			line = metaKey.Render(r.label) + metaID.Render(value)
+			keyed = true
 		case "hash":
 			line = dim(value)
 		case "kv", "recipe", "core", "cheats", "mods", "arts", "art":
 			line = metaKey.Render(r.label) + metaVal.Render(value)
+			keyed = true
 		default:
 			if r.label != "" {
 				line = r.label + ": " + value
@@ -232,11 +235,28 @@ func (m Model) bloomMetaPane(w int) bloom.Child {
 		if tip == "" {
 			tip = value
 		}
-		rows = append(rows, bloom.Text(line).Truncate().Tooltip(tip).HoverStyle(lipgloss.NewStyle().Background(tone(charmtone.Char))))
+		if keyed {
+			prefix := "  "
+			if i == m.metaCur && m.focus == PaneMeta {
+				prefix = "│ "
+			}
+			keyNode := bloom.Text(prefix + metaKey.Render(r.label)).NoWrap().HoverStyle(lipgloss.NewStyle().Background(tone(charmtone.Char))).Tooltip(tip)
+			valueNode := bloom.Text(valueStyleFor(r, value)).Truncate().Tooltip(tip)
+			rows = append(rows, bloom.Row(keyNode, bloom.Fill(valueNode)))
+			continue
+		}
+		rows = append(rows, bloom.Text(line).Truncate().Tooltip(tip))
 	}
 	content := bloom.Column(rows...)
 	title := bloom.Text(titleFor(i18n.T("pane.meta"), m.focus == PaneMeta, w)).Truncate()
 	return bloom.Column(title, bloom.Fill(bloom.Scroll(content, m.bloomMetaOffset())))
+}
+
+func valueStyleFor(r metaRow, value string) string {
+	if r.kind == "id" {
+		return metaID.Render(value)
+	}
+	return metaVal.Render(value)
 }
 
 // bloomMetaOffset maps the old viewport offset onto Bloom's compact rows.
