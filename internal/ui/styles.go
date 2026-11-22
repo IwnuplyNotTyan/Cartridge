@@ -1,9 +1,10 @@
 package ui
 
 import (
+	"image/color"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/exp/charmtone"
 )
 
@@ -11,7 +12,7 @@ import (
 const appGap = 1
 
 // tone maps a CharmTone key onto a lipgloss color.
-func tone(k charmtone.Key) lipgloss.Color { return lipgloss.Color(k.Hex()) }
+func tone(k charmtone.Key) color.Color { return lipgloss.Color(k.Hex()) }
 
 var (
 	accent   = tone(charmtone.Charple) // focused pane title / selection

@@ -4,8 +4,8 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/viewport"
 	lipglossv2 "charm.land/lipgloss/v2"
-	"github.com/charmbracelet/bubbles/viewport"
 	"github.com/charmbracelet/x/exp/charmtone"
 
 	"cartridge/internal/cheats"
@@ -242,7 +242,7 @@ func New(games []rom.Game, romDir, libPath string, opts ...Option) Model {
 	m := Model{
 		romDir:  romDir,
 		libPath: libPath,
-		meta:    viewport.New(0, 0),
+		meta:    viewport.New(viewport.WithWidth(0), viewport.WithHeight(0)),
 		keys:    newKeyMap(),
 		help:    help.New(),
 		showArt: true,

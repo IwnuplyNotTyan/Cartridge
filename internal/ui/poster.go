@@ -98,7 +98,7 @@ func (m Model) posterRows(g rom.Game, w int) []metaRow {
 	if cols > posterMaxCols {
 		cols = posterMaxCols
 	}
-	maxRows := clamp(m.meta.Height, posterMinRows, posterMaxRowsHard)
+	maxRows := clamp(m.meta.Height(), posterMinRows, posterMaxRowsHard)
 	lines := cachedPoster(path, cols, maxRows)
 	if len(lines) == 0 {
 		return nil

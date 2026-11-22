@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"cartridge/internal/emulate"
 	"cartridge/internal/i18n"
@@ -33,7 +33,7 @@ func settingsModel(t *testing.T) Model {
 func openSettings(t *testing.T, m Model) Model {
 	t.Helper()
 	m.consCur = len(m.rows) // settings entry below the consoles
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	mm := out.(Model)
 	if !mm.settActive {
 		t.Fatalf("enter on the settings row must open settings")
@@ -43,7 +43,7 @@ func openSettings(t *testing.T, m Model) Model {
 
 func TestSettingsTabsOnTop(t *testing.T) {
 	m := openSettings(t, settingsModel(t))
-	view := m.View()
+	view := m.View().Content
 	// The consoles column stays on the left; the settings panel with the
 	// tab strip swaps in for games+metadata on the right.
 	for _, want := range []string{"Consoles", "General", "Recipes", "Paths", " | "} {
@@ -61,15 +61,15 @@ func TestSettingsTabsOnTop(t *testing.T) {
 func TestSettingsKeepsBarAndHelp(t *testing.T) {
 	m := openSettings(t, settingsModel(t))
 	// The consoles column stays, games+metadata are replaced by settings.
-	if view := m.View(); !strings.Contains(view, "Consoles") {
+	if view := m.View().Content; !strings.Contains(view, "Consoles") {
 		t.Fatalf("settings must keep the consoles column\n%s", view)
 	}
-	if view := m.View(); strings.Contains(view, "Metadata") {
+	if view := m.View().Content; strings.Contains(view, "Metadata") {
 		t.Fatalf("settings must replace the metadata pane\n%s", view)
 	}
 	out, _ := m.Update(keyMsg("?"))
 	m = out.(Model)
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "General") || !strings.Contains(view, " | ") {
 		t.Fatalf("tabs must stay visible with help\n%s", view)
 	}
@@ -91,7 +91,7 @@ func TestSettingsTabSwitchAndClose(t *testing.T) {
 	if m.settTab != TabRecipes {
 		t.Fatalf("tab must switch to recipes, got %d", m.settTab)
 	}
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	m = out.(Model)
 	if m.settActive {
 		t.Fatalf("esc must close settings")
@@ -101,7 +101,7 @@ func TestSettingsTabSwitchAndClose(t *testing.T) {
 func TestSettingsRecipesShowPatch(t *testing.T) {
 	m := openSettings(t, settingsModel(t))
 	m.settTab = TabRecipes
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{"mesen-nes", "patched", "patches (1)"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("recipes tab must show %q\n%s", want, view)
@@ -229,7 +229,7 @@ func TestSettingsCoresEditSavesPatch(t *testing.T) {
 		t.Fatalf("cores edit not started: editing=%v field=%q", m.settEditing, m.settPatchField)
 	}
 	m.settBuf = []rune("nes: nestopia_libretro.so, mesen_libretro.so")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if m.settEditing {
 		t.Fatalf("still editing: %q", m.status)
@@ -238,7 +238,7 @@ func TestSettingsCoresEditSavesPatch(t *testing.T) {
 	if len(got) != 2 || got[0] != "nestopia_libretro.so" {
 		t.Fatalf("effective cores broken: %+v", m.recipes[0].Cores)
 	}
-	if view := m.View(); !strings.Contains(view, "cores:") || !strings.Contains(view, "nestopia_libretro.so") {
+	if view := m.View().Content; !strings.Contains(view, "cores:") || !strings.Contains(view, "nestopia_libretro.so") {
 		t.Fatalf("cores row must show\n%s", view)
 	}
 	data, err := os.ReadFile(m.patchesPath)
@@ -258,7 +258,7 @@ func TestSettingsCoreNamesEditSavesPatch(t *testing.T) {
 		t.Fatalf("core_names edit not started: editing=%v field=%q", m.settEditing, m.settPatchField)
 	}
 	m.settBuf = []rune("gba=mGBA; nes=Nestopia")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if m.settEditing {
 		t.Fatalf("still editing: %q", m.status)
@@ -267,7 +267,7 @@ func TestSettingsCoreNamesEditSavesPatch(t *testing.T) {
 	if len(got) != 2 || got["gba"] != "mGBA" || got["nes"] != "Nestopia" {
 		t.Fatalf("effective core_names broken: %+v", got)
 	}
-	if view := m.View(); !strings.Contains(view, "core names:") || !strings.Contains(view, "gba=mGBA") {
+	if view := m.View().Content; !strings.Contains(view, "core names:") || !strings.Contains(view, "gba=mGBA") {
 		t.Fatalf("core names row must show\n%s", view)
 	}
 	data, err := os.ReadFile(m.patchesPath)
@@ -326,7 +326,7 @@ func TestSettingsConsolesPatchRefreshesMeta(t *testing.T) {
 	m.settCur = 0
 	m.startRecipeEdit("consoles")
 	m.settBuf = []rune("snes")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if got := metaRecipeValue(t, m); !strings.Contains(got, i18n.T("recipe.none")) {
 		t.Fatalf("meta must lose the recipe, got %q", got)
@@ -388,13 +388,13 @@ func TestSettingsLanguageApplies(t *testing.T) {
 	m := openSettings(t, settingsModel(t))
 	m.settTab = TabGeneral
 	m.settCur = 3 // row 0 is the art toggle: Auto(1) English(2) Русский(3)
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if i18n.Get() != i18n.Ru {
 		t.Fatalf("lang must switch to ru")
 	}
 	defer i18n.Set(i18n.En)
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Общие") {
 		t.Fatalf("tabs must be localized\n%s", view)
 	}
@@ -486,7 +486,7 @@ func TestGeneralArtToggle(t *testing.T) {
 	if !m.showArt {
 		t.Fatalf("art must default to on")
 	}
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if m.showArt {
 		t.Fatalf("enter must toggle art off")
@@ -509,7 +509,7 @@ func TestGeneralArtToggle(t *testing.T) {
 	}
 	// Language rows shift by one: Русский sits at row 3.
 	m.settCur = 3
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	defer i18n.Set(i18n.En)
 	if i18n.Get() != i18n.Ru {
@@ -543,18 +543,18 @@ func TestSettingsPathsEditSaves(t *testing.T) {
 	m := openSettings(t, settingsModel(t))
 	m.settTab = TabPaths
 	m.settCur = 0 // games
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if !m.settEditing {
 		t.Fatalf("enter must start editing")
 	}
 	// Replace buffer with a new dir: esc cancels first, then type fresh.
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	m = out.(Model)
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	m.settBuf = []rune("/new/games")
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if m.romDir != "/new/games" {
 		t.Fatalf("romDir = %q", m.romDir)
@@ -572,7 +572,7 @@ func TestSettingsNoHints(t *testing.T) {
 	for tab, name := range map[SettingsTab]string{TabGeneral: "general", TabRecipes: "recipes", TabPaths: "paths"} {
 		m := openSettings(t, settingsModel(t))
 		m.settTab = tab
-		view := m.View()
+		view := m.View().Content
 		for _, hint := range []string{
 			"enter applies at once",
 			"patches overlay recipes in memory",
@@ -605,7 +605,7 @@ func TestSettingsPathLabelsTitleCase(t *testing.T) {
 	}
 	m := openSettings(t, settingsModel(t))
 	m.settTab = TabPaths
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{"Games:", "Library:", "Recipes:", "Patches:", "Mods:", "Patched:", "Cheats:"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("paths tab must show label %q\n%s", want, view)
@@ -651,7 +651,7 @@ func TestGeneralOpenAppsToggles(t *testing.T) {
 	m.openApps = true
 
 	m.settCur = openAppsRow()
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if m.openApps {
 		t.Fatalf("enter must toggle open -a off")

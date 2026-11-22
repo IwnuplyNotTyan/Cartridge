@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"cartridge/internal/i18n"
 )
@@ -17,7 +17,7 @@ func TestSteamTabRowsAndToggle(t *testing.T) {
 	if n := steamRowsFor(m); n != 2+3+2+1 {
 		t.Fatalf("steam rows = %d", n)
 	}
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{"Auto-add", "All-games", "NES →", "GBA →"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("steam tab must show %q\n%s", want, view)
@@ -25,14 +25,14 @@ func TestSteamTabRowsAndToggle(t *testing.T) {
 	}
 	// Enter on row 0 toggles auto-add and persists.
 	m.settCur = 0
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	mm := out.(Model)
 	if !mm.steam.AutoAdd {
 		t.Fatalf("enter must toggle auto-add on")
 	}
 	// Enter on row 1 toggles the all-games root category.
 	mm.settCur = 1
-	out, _ = mm.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ = mm.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	mm = out.(Model)
 	if !mm.steam.AllGames {
 		t.Fatalf("enter must toggle all-games on")
@@ -106,13 +106,13 @@ func TestSteamTabCustomName(t *testing.T) {
 		t.Fatalf("no gba console row")
 	}
 	m.settCur = idx
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	mm := out.(Model)
 	if !mm.settEditing {
 		t.Fatalf("enter on console row must start editing")
 	}
 	mm.settBuf = []rune("My GBA")
-	out, _ = mm.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ = mm.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	mm = out.(Model)
 	if mm.steam.Categories["gba"] != "My GBA" {
 		t.Fatalf("custom name = %+v", mm.steam.Categories)

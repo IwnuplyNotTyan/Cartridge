@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"cartridge/internal/config"
 	"cartridge/internal/i18n"
@@ -55,7 +55,7 @@ func writeArtFile(t *testing.T, dir, gameID string, kind icons.ArtKind) string {
 func openArtsList(t *testing.T, m Model) Model {
 	t.Helper()
 	m = metaCursorTo(t, m, "arts")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if !m.artOpen {
 		t.Fatalf("enter must expand artwork")
@@ -106,7 +106,7 @@ func TestMetaArtSummaryCollapsedByDefault(t *testing.T) {
 		}
 	}
 	// Esc collapses the list.
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	m = out.(Model)
 	if m.artOpen {
 		t.Fatalf("esc must collapse artwork")
@@ -122,7 +122,7 @@ func TestMetaArtEnterHandsToOpener(t *testing.T) {
 	// Enter must not spawn anything itself: it returns the opener
 	// command (tea.ExecProcess suspends the TUI around xdg-open), which
 	// tests never execute headless.
-	out, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, cmd := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if cmd == nil {
 		t.Fatalf("enter must return the opener command")
@@ -159,7 +159,7 @@ func TestMetaArtEnterMissingFile(t *testing.T) {
 			}
 		}
 	}
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if m.status == "" || !strings.Contains(m.status, "gone") {
 		t.Fatalf("status = %q, want missing hint", m.status)

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"cartridge/internal/emulate"
 	"cartridge/internal/favorites"
@@ -138,7 +138,7 @@ func TestShelfNavigationSkipsDecor(t *testing.T) {
 	if got := m.selected(); got == nil || got.Title != "Battletoads" {
 		t.Fatalf("down must skip blanks/headers, got %+v", got)
 	}
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
 	m = out.(Model)
 	if got := m.selected(); got == nil || got.Title != "Kirby Mirror" {
 		t.Fatalf("up must skip back, got %+v", got)
@@ -173,7 +173,7 @@ func TestShelfToggleMovesSections(t *testing.T) {
 	if got := m.selected(); got == nil || got.Title != "Battletoads" {
 		t.Fatalf("cursor must follow the game, got %+v", got)
 	}
-	if view := m.View(); !strings.Contains(view, "Battletoads ★") {
+	if view := m.View().Content; !strings.Contains(view, "Battletoads ★") {
 		t.Fatalf("star must render\n%s", view)
 	}
 }
@@ -194,7 +194,7 @@ func TestShelfSearchFlattens(t *testing.T) {
 	out, _ := m.Update(keyMsg("/"))
 	m = out.(Model)
 	for _, r := range "kir" {
-		out, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		out, _ = m.Update(tea.KeyPressMsg(tea.Key{Text: string(r)}))
 		m = out.(Model)
 	}
 	if len(m.filtered) != 1 {
@@ -222,7 +222,7 @@ func TestShelfConsoleScopeIsFlat(t *testing.T) {
 	play.Add("aaa111", time.Second)
 	m := shelfModel(t, WithFavorites(fav), WithPlaytime(play))
 	// Rows: All, NES, GBA. One step down reaches NES.
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
 	m = out.(Model)
 	if m.rows[m.consCur].ID != "nes" {
 		t.Fatalf("must land on nes, got %q", m.rows[m.consCur].ID)
@@ -236,7 +236,7 @@ func TestShelfConsoleScopeIsFlat(t *testing.T) {
 	if len(m.filtered) != 1 || m.filtered[0].Title != "Battletoads" {
 		t.Fatalf("nes scope = %+v", m.filtered)
 	}
-	if view := m.View(); strings.Contains(view, "Recent") || strings.Contains(view, "All games") {
+	if view := m.View().Content; strings.Contains(view, "Recent") || strings.Contains(view, "All games") {
 		t.Fatalf("no section headers in categories\n%s", view)
 	}
 }
@@ -352,17 +352,17 @@ func viewLines(view string) []string { return strings.Split(view, "\n") }
 func TestShelfStickyBottom(t *testing.T) {
 	m := shelfScrollModel(t)
 	m.gameCur = len(m.filtered) - 1 // last game, "All games" section
-	lines := viewLines(m.View())
+	lines := viewLines(m.View().Content)
 	// The pane title itself becomes the section: no "Games (40)" left.
 	if !strings.Contains(lines[1], "All games") {
-		t.Fatalf("title must stick to the section:\n%s", m.View())
+		t.Fatalf("title must stick to the section:\n%s", m.View().Content)
 	}
-	if strings.Contains(m.View(), "Games (40)") {
-		t.Fatalf("plain title must be replaced:\n%s", m.View())
+	if strings.Contains(m.View().Content, "Games (40)") {
+		t.Fatalf("plain title must be replaced:\n%s", m.View().Content)
 	}
 	// The inline "All games" header has scrolled off: only the sticky
 	// title names it.
-	if n := strings.Count(m.View(), "All games"); n != 1 {
+	if n := strings.Count(m.View().Content, "All games"); n != 1 {
 		t.Fatalf("section title must not duplicate: %d", n)
 	}
 }
@@ -370,12 +370,12 @@ func TestShelfStickyBottom(t *testing.T) {
 func TestShelfStickyMiddle(t *testing.T) {
 	m := shelfScrollModel(t)
 	m.gameCur = 17 // window starts on the blank after Favorites
-	lines := viewLines(m.View())
+	lines := viewLines(m.View().Content)
 	// One row past the Fav boundary: the title has flipped to Favorites.
 	if !strings.Contains(lines[1], "Favorites") {
-		t.Fatalf("title must stick to Favorites:\n%s", m.View())
+		t.Fatalf("title must stick to Favorites:\n%s", m.View().Content)
 	}
-	if n := strings.Count(m.View(), "Favorites"); n != 1 {
+	if n := strings.Count(m.View().Content, "Favorites"); n != 1 {
 		t.Fatalf("section title must not duplicate: %d", n)
 	}
 }
@@ -383,23 +383,23 @@ func TestShelfStickyMiddle(t *testing.T) {
 func TestShelfTitleTopShowsSection(t *testing.T) {
 	m := shelfScrollModel(t)
 	m.gameCur = 0 // top, nothing scrolled: the title names Recent anyway
-	lines := viewLines(m.View())
+	lines := viewLines(m.View().Content)
 	if !strings.Contains(lines[1], "Recent") {
-		t.Fatalf("top title must name the section:\n%s", m.View())
+		t.Fatalf("top title must name the section:\n%s", m.View().Content)
 	}
-	if strings.Contains(m.View(), "Games (") {
-		t.Fatalf("plain title must be replaced:\n%s", m.View())
+	if strings.Contains(m.View().Content, "Games (") {
+		t.Fatalf("plain title must be replaced:\n%s", m.View().Content)
 	}
 }
 
 func TestShelfTitleBlankTop(t *testing.T) {
 	m := shelfScrollModel(t)
 	m.gameCur = 17 // window opens exactly on the blank after Favorites
-	lines := viewLines(m.View())
+	lines := viewLines(m.View().Content)
 	// A blank separator belongs to the section above it, so the title
 	// still names Favorites, not the All games below.
 	if !strings.Contains(lines[1], "Favorites") {
-		t.Fatalf("blank top must keep the section above:\n%s", m.View())
+		t.Fatalf("blank top must keep the section above:\n%s", m.View().Content)
 	}
 }
 
@@ -435,7 +435,7 @@ func TestShelfFlatScrollNoSticky(t *testing.T) {
 	m.consCur = 1 // NES scope: flat list, no sections at all
 	m.refilter()
 	m.gameCur = len(m.filtered) - 1
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Game g39") {
 		t.Fatalf("flat list must scroll to the end:\n%s", view)
 	}

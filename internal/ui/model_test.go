@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	rompatcher "github.com/olsonb97/RomPatcher.go"
 
 	"cartridge/internal/emulate"
@@ -40,19 +40,22 @@ func sizedModel(t *testing.T, m Model) Model {
 	return mm
 }
 
-func keyMsg(s string) tea.KeyMsg {
+func keyMsg(s string) tea.KeyPressMsg {
+	if s == " " {
+		return tea.KeyPressMsg(tea.Key{Code: ' '})
+	}
 	if len(s) == 1 {
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+		return tea.KeyPressMsg(tea.Key{Text: s})
 	}
 	switch s {
 	case "tab":
-		return tea.KeyMsg{Type: tea.KeyTab}
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyTab})
 	case "down":
-		return tea.KeyMsg{Type: tea.KeyDown}
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyDown})
 	case "pgup":
-		return tea.KeyMsg{Type: tea.KeyPgUp}
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyPgUp})
 	case "pgdown":
-		return tea.KeyMsg{Type: tea.KeyPgDown}
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyPgDown})
 	}
 	panic("unknown key: " + s)
 }
@@ -72,7 +75,7 @@ func lastContentLine(t *testing.T, view string) string {
 
 func TestThreeColumnsRender(t *testing.T) {
 	m := sizedModel(t, New(sampleGames(), "/x", "/tmp/lib.json"))
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{
 		"Consoles", "Recent", "Metadata", // pane titles
 		"Battletoads",                   // game + metadata
@@ -115,7 +118,7 @@ func TestConsoleFilterAndFocus(t *testing.T) {
 func TestHelpToggle(t *testing.T) {
 	m := sizedModel(t, New(sampleGames(), "/x", "/tmp/lib.json"))
 	// No short help above the bar by default.
-	if view := m.View(); strings.Contains(view, "move up") {
+	if view := m.View().Content; strings.Contains(view, "move up") {
 		t.Fatalf("default view must not show help details\n%s", view)
 	}
 	out, _ := m.Update(keyMsg("?"))
@@ -123,7 +126,7 @@ func TestHelpToggle(t *testing.T) {
 	if !m.showHelp {
 		t.Fatalf("expected full help after ?")
 	}
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{"move up", "rescan", "quit", "Consoles", "Recent", "Metadata"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("help view missing %q\n%s", want, view)
@@ -141,7 +144,7 @@ func TestHelpToggle(t *testing.T) {
 
 func TestOuterGap(t *testing.T) {
 	m := sizedModel(t, New(sampleGames(), "/x", "/tmp/lib.json"))
-	view := m.View()
+	view := m.View().Content
 	lines := strings.Split(view, "\n")
 	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "" {
 		t.Fatalf("expected 1-cell top gap, first line %q\n%s", lines[0], view)
@@ -172,7 +175,7 @@ func TestConsolePageUpDown(t *testing.T) {
 
 func TestConsolesSettingsRow(t *testing.T) {
 	m := sizedModel(t, New(sampleGames(), "/x", "/tmp/lib.json"))
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Settings") {
 		t.Fatalf("consoles must show a settings entry\n%s", view)
 	}
@@ -181,16 +184,16 @@ func TestConsolesSettingsRow(t *testing.T) {
 	}
 	// Hover the settings row: games+metadata give way to the panel.
 	m.consCur = len(m.rows)
-	if view := m.View(); strings.Contains(view, "Metadata") {
+	if view := m.View().Content; strings.Contains(view, "Metadata") {
 		t.Fatalf("hovering settings must replace metadata\n%s", view)
 	}
 	// Enter focuses inside, esc steps back out to the consoles.
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if !m.settActive {
 		t.Fatalf("enter must focus settings")
 	}
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	m = out.(Model)
 	if m.settActive {
 		t.Fatalf("esc must leave settings")
@@ -201,7 +204,7 @@ func TestConsolesSettingsRow(t *testing.T) {
 	if !m.onSettingsRow() {
 		t.Fatalf("esc must step back to the settings row, consCur=%d", m.consCur)
 	}
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	m = out.(Model)
 	if m.onSettingsRow() {
 		t.Fatalf("esc on the row must leave it, consCur=%d", m.consCur)
@@ -209,15 +212,15 @@ func TestConsolesSettingsRow(t *testing.T) {
 	if m.consCur != 0 {
 		t.Fatalf("esc must return to Home, consCur=%d", m.consCur)
 	}
-	if view := m.View(); !strings.Contains(view, "Metadata") {
+	if view := m.View().Content; !strings.Contains(view, "Metadata") {
 		t.Fatalf("esc must restore games+metadata\n%s", view)
 	}
-	if view := m.View(); !strings.Contains(view, "All games") {
+	if view := m.View().Content; !strings.Contains(view, "All games") {
 		t.Fatalf("esc must restore the full shelf, not a console filter\n%s", view)
 	}
 	// Left steps off the row too; tab enters settings.
 	m.consCur = len(m.rows)
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyLeft}))
 	m = out.(Model)
 	if m.onSettingsRow() {
 		t.Fatalf("left must leave the settings row, consCur=%d", m.consCur)
@@ -234,7 +237,7 @@ func TestConsolesSettingsRow(t *testing.T) {
 	out, _ = m.Update(keyMsg("tab"))
 	m = out.(Model)
 	m.settTab = TabRecipes
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyLeft}))
 	m = out.(Model)
 	if !m.settActive || m.settTab != TabGeneral {
 		t.Fatalf("left on recipes must go to previous tab, active=%v tab=%d", m.settActive, m.settTab)
@@ -254,7 +257,7 @@ func TestConsolesSettingsRow(t *testing.T) {
 	m.consCur = len(m.rows)
 	out, _ = m.Update(keyMsg("tab"))
 	m = out.(Model)
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyLeft}))
 	m = out.(Model)
 	if m.settActive || !m.onSettingsRow() {
 		t.Fatalf("left on first tab must step back to the row, active=%v consCur=%d", m.settActive, m.consCur)
@@ -264,7 +267,7 @@ func TestConsolesSettingsRow(t *testing.T) {
 	out, _ = m.Update(keyMsg("tab"))
 	m = out.(Model)
 	m.settTab = TabRecipes
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyTab, Mod: tea.ModShift}))
 	m = out.(Model)
 	if !m.settActive || m.settTab != TabGeneral {
 		t.Fatalf("shift+tab must go to previous tab, active=%v tab=%d", m.settActive, m.settTab)
@@ -274,7 +277,7 @@ func TestConsolesSettingsRow(t *testing.T) {
 func TestConsolesEmptyHint(t *testing.T) {
 	i18n.Set(i18n.En)
 	m := sizedModel(t, New(nil, "/x", "/tmp/lib.json"))
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Insert cartridge") {
 		t.Fatalf("empty library must hint to insert cartridge\n%s", view)
 	}
@@ -285,7 +288,7 @@ func TestRussianRender(t *testing.T) {
 	i18n.Set(i18n.Ru)
 	defer i18n.Set(prev)
 	m := sizedModel(t, New(sampleGames(), "/x", "/tmp/lib.json"))
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{
 		"Консоли", "Недавние", "Метаданные",
 		"Главная", "Помощь", "1 байт", "МиБ",
@@ -299,7 +302,7 @@ func TestRussianRender(t *testing.T) {
 	}
 	// Full help above the bar is translated too.
 	out, _ := m.Update(keyMsg("?"))
-	view = out.(Model).View()
+	view = out.(Model).View().Content
 	for _, want := range []string{"рескан", "выход", "открыть"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("ru help missing %q\n%s", want, view)
@@ -350,7 +353,7 @@ func TestLaunchRecordsPlaytime(t *testing.T) {
 		t.Fatalf("playtime = %+v ok=%v", st, ok)
 	}
 	// The log screen stays up (game title, exit line, played status).
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{"Battletoads", "exited after 1 min 30 s", "played 1 min 30 s"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("view missing %q\n%s", want, view)
@@ -392,7 +395,7 @@ func TestMetaCursorSkipsSeps(t *testing.T) {
 	if m.metaCur != 2 || m.metaRows[m.metaCur].kind != "id" {
 		t.Fatalf("down must skip separator, cur=%d", m.metaCur)
 	}
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
 	m = out.(Model)
 	if m.metaCur != 0 {
 		t.Fatalf("up must skip separator back, cur=%d", m.metaCur)
@@ -415,7 +418,7 @@ func TestMetaCopy(t *testing.T) {
 		t.Fatalf("status = %q, want copied id", m.status)
 	}
 	// enter copies too.
-	out, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, cmd = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if cmd == nil || !strings.Contains(m.status, "copied id") {
 		t.Fatalf("enter must copy too: status=%q cmd=%v", m.status, cmd)
@@ -438,7 +441,7 @@ func TestMetaRecipeAltCycle(t *testing.T) {
 		WithOverrides(ov)))
 	m.focus = PaneMeta
 	m = metaCursorTo(t, m, "recipe")
-	if view := m.View(); !strings.Contains(view, "ext-nes (1/2)") {
+	if view := m.View().Content; !strings.Contains(view, "ext-nes (1/2)") {
 		t.Fatalf("hierarchy winner must show (1/2)\n%s", view)
 	}
 	out, _ := m.Update(keyMsg("n"))
@@ -446,7 +449,7 @@ func TestMetaRecipeAltCycle(t *testing.T) {
 	if got := m.gameRecipe(*m.selected()); got == nil || got.Name != "con-nes" {
 		t.Fatalf("n must switch emulator, got %+v", got)
 	}
-	if view := m.View(); !strings.Contains(view, "con-nes (2/2)") {
+	if view := m.View().Content; !strings.Contains(view, "con-nes (2/2)") {
 		t.Fatalf("view must show (2/2)\n%s", view)
 	}
 	// The pick persists across restarts.
@@ -482,7 +485,7 @@ func TestMetaCoreCycle(t *testing.T) {
 		WithOverrides(ov)))
 	m.focus = PaneMeta
 	m = metaCursorTo(t, m, "core")
-	if view := m.View(); !strings.Contains(view, "a.so") {
+	if view := m.View().Content; !strings.Contains(view, "a.so") {
 		t.Fatalf("default core must show\n%s", view)
 	}
 	out, _ := m.Update(keyMsg("n"))
@@ -491,7 +494,7 @@ func TestMetaCoreCycle(t *testing.T) {
 	if core != "b.so" || len(cs) != 2 || idx != 1 {
 		t.Fatalf("core = %q %+v %d", core, cs, idx)
 	}
-	if view := m.View(); !strings.Contains(view, "b.so (2/2)") {
+	if view := m.View().Content; !strings.Contains(view, "b.so (2/2)") {
 		t.Fatalf("view must show picked core\n%s", view)
 	}
 	// The pick persists across restarts.
@@ -577,7 +580,7 @@ func TestAdaptiveViewHidesPanes(t *testing.T) {
 	m := sizedModel(t, New(sampleGames(), "/x", "/tmp/lib.json"))
 	m = resizeModel(t, m, 70)
 	m.focus = PaneConsoles
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{"Consoles", "Recent"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("medium view must show %q\n%s", want, view)
@@ -590,7 +593,7 @@ func TestAdaptiveViewHidesPanes(t *testing.T) {
 	// shows the games+meta pair.
 	for _, f := range []Pane{PaneGames, PaneMeta} {
 		m.focus = f
-		view = m.View()
+		view = m.View().Content
 		for _, want := range []string{"Recent", "Metadata"} {
 			if !strings.Contains(view, want) {
 				t.Fatalf("focus %v view must show %q\n%s", f, want, view)
@@ -602,7 +605,7 @@ func TestAdaptiveViewHidesPanes(t *testing.T) {
 	}
 	m = resizeModel(t, m, 40)
 	m.focus = PaneGames
-	view = m.View()
+	view = m.View().Content
 	if !strings.Contains(view, "Recent") {
 		t.Fatalf("tiny view must show focused pane\n%s", view)
 	}
@@ -623,9 +626,9 @@ func TestNoOverflowOnResize(t *testing.T) {
 			mm := resizeModel(t, m, w)
 			mm.focus = f
 			mm.status = strings.Repeat("st", 60)
-			for i, ln := range strings.Split(mm.View(), "\n") {
+			for i, ln := range strings.Split(mm.View().Content, "\n") {
 				if got := lipgloss.Width(ln); got > w {
-					t.Fatalf("w=%d focus=%v line %d overflows: %d\n%s", w, f, i, got, mm.View())
+					t.Fatalf("w=%d focus=%v line %d overflows: %d\n%s", w, f, i, got, mm.View().Content)
 				}
 			}
 		}
@@ -647,11 +650,11 @@ func TestGameSwitchResetsMetaTop(t *testing.T) {
 	if m.metaCur != 0 {
 		t.Fatalf("meta cursor must reset on game switch, got %d", m.metaCur)
 	}
-	if m.meta.YOffset != 0 {
-		t.Fatalf("meta scroll must reset on game switch, got %d", m.meta.YOffset)
+	if m.meta.YOffset() != 0 {
+		t.Fatalf("meta scroll must reset on game switch, got %d", m.meta.YOffset())
 	}
 	// The new game's title must be visible, not a stale deep tail.
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Kirby Mirror") {
 		t.Fatalf("new game title must show\n%s", view)
 	}
@@ -664,8 +667,8 @@ func TestMetaResyncsWidthOnFocusChange(t *testing.T) {
 	m.focus = PaneConsoles
 	m.sizeMeta()
 	m.refreshMeta()
-	if m.meta.Width != 10 {
-		t.Fatalf("hidden meta width = %d, want 10", m.meta.Width)
+	if m.meta.Width() != 10 {
+		t.Fatalf("hidden meta width = %d, want 10", m.meta.Width())
 	}
 	// Tab over to metadata: it must render full pane width again,
 	// not stay cut to ~10 cells by the stale viewport width.
@@ -673,8 +676,8 @@ func TestMetaResyncsWidthOnFocusChange(t *testing.T) {
 	m = out.(Model)
 	out, _ = m.Update(keyMsg("tab")) // meta
 	m = out.(Model)
-	if m.meta.Width <= 10 {
-		t.Fatalf("shown meta width = %d, want full pane", m.meta.Width)
+	if m.meta.Width() <= 10 {
+		t.Fatalf("shown meta width = %d, want full pane", m.meta.Width())
 	}
 	maxW := 0
 	for _, ln := range strings.Split(m.meta.View(), "\n") {
@@ -685,8 +688,8 @@ func TestMetaResyncsWidthOnFocusChange(t *testing.T) {
 	if maxW <= 10 {
 		t.Fatalf("meta lines cut to %d cells after focus change", maxW)
 	}
-	if maxW > m.meta.Width {
-		t.Fatalf("meta lines overflow pane: %d > %d", maxW, m.meta.Width)
+	if maxW > m.meta.Width() {
+		t.Fatalf("meta lines overflow pane: %d > %d", maxW, m.meta.Width())
 	}
 }
 
@@ -723,12 +726,12 @@ func TestMetaCheatsExpand(t *testing.T) {
 	}
 	m := cheatTestModel(t, cht)
 	m = metaCursorTo(t, m, "cheats")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if !m.cheatsOpen {
 		t.Fatalf("enter must expand the list")
 	}
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{"Infinite Lives", "Health"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("expanded list must show %q\n%s", want, view)
@@ -751,11 +754,11 @@ func TestMetaCheatRowCopies(t *testing.T) {
 	}
 	m := cheatTestModel(t, cht)
 	m = metaCursorTo(t, m, "cheats")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	m = metaCursorTo(t, m, "cheat")
 	// Enter on a cheat copies its code; space does the same.
-	for _, key := range []tea.KeyMsg{{Type: tea.KeyEnter}, keyMsg(" ")} {
+	for _, key := range []tea.KeyPressMsg{tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), keyMsg(" ")} {
 		out, cmd := m.Update(key)
 		m = out.(Model)
 		if cmd == nil {
@@ -822,14 +825,14 @@ func TestMetaCheatsEscCollapse(t *testing.T) {
 	}
 	m := cheatTestModel(t, cht)
 	m = metaCursorTo(t, m, "cheats")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	m = out.(Model)
 	if m.cheatsOpen {
 		t.Fatalf("esc must collapse the list")
 	}
-	if view := m.View(); strings.Contains(view, "Infinite Lives") {
+	if view := m.View().Content; strings.Contains(view, "Infinite Lives") {
 		t.Fatalf("collapsed list must hide cheats\n%s", view)
 	}
 }
@@ -875,7 +878,7 @@ func TestMetaCheatsCloseOnGameSwitch(t *testing.T) {
 	}
 	m := cheatTestModel(t, cht)
 	m = metaCursorTo(t, m, "cheats")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	m.focus = PaneGames
 	out, _ = m.Update(keyMsg("down")) // Battletoads(nes) -> Kirby(gba)
@@ -883,7 +886,7 @@ func TestMetaCheatsCloseOnGameSwitch(t *testing.T) {
 	if m.cheatsOpen {
 		t.Fatalf("game switch must close the list")
 	}
-	if view := m.View(); strings.Contains(view, "Infinite Lives") {
+	if view := m.View().Content; strings.Contains(view, "Infinite Lives") {
 		t.Fatalf("cheats must follow the game\n%s", view)
 	}
 }
@@ -932,9 +935,9 @@ func TestMetaCheatsAutoDetect(t *testing.T) {
 	m := pileTestModel(t, dir, filepath.Join(t.TempDir(), "overrides.json"))
 	m = metaCursorTo(t, m, "cheats")
 	// ROM base wins over title: the pile file resolves, not the empty one.
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
-	if view := m.View(); !strings.Contains(view, "Pile One") {
+	if view := m.View().Content; !strings.Contains(view, "Pile One") {
 		t.Fatalf("auto-detect must resolve the pile file\n%s", view)
 	}
 }
@@ -958,9 +961,9 @@ func TestMetaCheatsTemplateWins(t *testing.T) {
 	m = sizedModel(t, m)
 	m.focus = PaneMeta
 	m = metaCursorTo(t, m, "cheats")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
-	if view := m.View(); !strings.Contains(view, "Infinite Lives") {
+	if view := m.View().Content; !strings.Contains(view, "Infinite Lives") {
 		t.Fatalf("explicit path must win over the pile\n%s", view)
 	}
 }
@@ -1078,16 +1081,16 @@ func TestMetaModsExpand(t *testing.T) {
 	if got := metaRowText(t, m, "mods"); !strings.Contains(got, "(1)") {
 		t.Fatalf("mods row must show count, got %q", got)
 	}
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if !m.modsOpen {
 		t.Fatalf("enter must expand mods")
 	}
-	if view := m.View(); !strings.Contains(view, "a.ips") {
+	if view := m.View().Content; !strings.Contains(view, "a.ips") {
 		t.Fatalf("expanded mods must show file\n%s", view)
 	}
 	// Esc collapses the list.
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	m = out.(Model)
 	if m.modsOpen {
 		t.Fatalf("esc must collapse mods")
@@ -1132,7 +1135,7 @@ func modDeployModel(t *testing.T) (Model, string, string, string) {
 func TestMetaModsDeployShowsExactName(t *testing.T) {
 	m, _, _, _ := modDeployModel(t)
 	m = metaCursorTo(t, m, "mods")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	m = metaCursorTo(t, m, "mod")
 	// The row names the exact deployed file RetroArch wants.
@@ -1144,11 +1147,11 @@ func TestMetaModsDeployShowsExactName(t *testing.T) {
 func TestMetaModsEnterLaunchesInstance(t *testing.T) {
 	m, romPath, _, patchedDir := modDeployModel(t)
 	m = metaCursorTo(t, m, "mods")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	m = metaCursorTo(t, m, "mod")
 	// Enter builds the hard-patched instance and launches it.
-	out, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, cmd := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if cmd == nil {
 		t.Fatalf("enter must launch the patched instance")
@@ -1190,10 +1193,10 @@ func TestMetaModsEnterBuildFail(t *testing.T) {
 	// Force a recollect: the pile dir mtime may not have changed.
 	m.modKey = ""
 	m = metaCursorTo(t, m, "mods")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	m = metaCursorTo(t, m, "mod")
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if m.runView || m.run != nil {
 		t.Fatalf("broken base must not launch")
@@ -1230,7 +1233,7 @@ func TestMetaModsSoftpatchToggle(t *testing.T) {
 		t.Fatal(err)
 	}
 	m = metaCursorTo(t, m, "mods")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	m = metaCursorTo(t, m, "mod")
 	if got := metaRowText(t, m, "mod"); !strings.Contains(got, "→ game.ips1") {
@@ -1322,7 +1325,7 @@ func snesModModel(t *testing.T, romSize int, pileName string, pileBytes []byte) 
 func openModsList(t *testing.T, m Model) Model {
 	t.Helper()
 	m = metaCursorTo(t, m, "mods")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	return out.(Model)
 }
 
@@ -1408,7 +1411,7 @@ func TestSetGamesFiltersInvalid(t *testing.T) {
 func typeIntoSearch(t *testing.T, m Model, s string) Model {
 	t.Helper()
 	for _, r := range s {
-		out, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		out, _ := m.Update(tea.KeyPressMsg(tea.Key{Text: string(r)}))
 		m = out.(Model)
 	}
 	return m
@@ -1433,22 +1436,22 @@ func TestSearchLiveFilter(t *testing.T) {
 	if len(m.filtered) != 1 || m.filtered[0].Title != "Kirby Mirror" {
 		t.Fatalf("live filter broken: %+v", m.filtered)
 	}
-	if view := m.View(); !strings.Contains(view, "/kir") {
+	if view := m.View().Content; !strings.Contains(view, "/kir") {
 		t.Fatalf("search line must show input\n%s", view)
 	}
 	// Backspace to empty restores the full list with a hint.
 	for range 3 {
-		out, _ := m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+		out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyBackspace}))
 		m = out.(Model)
 	}
 	if len(m.filtered) != 2 {
 		t.Fatalf("empty input must restore all games: %+v", m.filtered)
 	}
-	if view := m.View(); !strings.Contains(view, "type to filter") {
+	if view := m.View().Content; !strings.Contains(view, "type to filter") {
 		t.Fatalf("empty search must hint\n%s", view)
 	}
 	// Esc drops the input entirely.
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	m = out.(Model)
 	if m.searching || m.query != "" || len(m.filtered) != 2 {
 		t.Fatalf("esc must clear search: searching=%v query=%q %+v", m.searching, m.query, m.filtered)
@@ -1461,7 +1464,7 @@ func TestSearchEnterKeepsEscClears(t *testing.T) {
 	m.focus = PaneGames
 	m = startSearch(t, m)
 	m = typeIntoSearch(t, m, "battle")
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if m.searching || m.query != "battle" {
 		t.Fatalf("enter must commit filter: searching=%v query=%q", m.searching, m.query)
@@ -1469,15 +1472,15 @@ func TestSearchEnterKeepsEscClears(t *testing.T) {
 	if len(m.filtered) != 1 || m.focus != PaneGames {
 		t.Fatalf("committed filter broken: %+v focus=%d", m.filtered, m.focus)
 	}
-	if view := m.View(); !strings.Contains(view, "/battle") {
+	if view := m.View().Content; !strings.Contains(view, "/battle") {
 		t.Fatalf("games title must show the filter\n%s", view)
 	}
 	// Slash reopens with the committed filter prefilled for refining.
 	m = startSearch(t, m)
-	if view := m.View(); !strings.Contains(view, "/battle") {
+	if view := m.View().Content; !strings.Contains(view, "/battle") {
 		t.Fatalf("reopened search must prefill\n%s", view)
 	}
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	m = out.(Model)
 	if m.searching || m.query != "" || len(m.filtered) != 2 {
 		t.Fatalf("esc must clear committed filter: %+v", m.query)
@@ -1493,7 +1496,7 @@ func TestSearchNoMatches(t *testing.T) {
 	if len(m.filtered) != 0 {
 		t.Fatalf("must match nothing: %+v", m.filtered)
 	}
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{"/zzz", "no matches"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("view must show %q\n%s", want, view)
@@ -1515,7 +1518,7 @@ func TestSearchRespectsConsole(t *testing.T) {
 	if len(m.filtered) != 0 {
 		t.Fatalf("search must stay inside the console scope: %+v", m.filtered)
 	}
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	m = out.(Model)
 	m = startSearch(t, m)
 	m = typeIntoSearch(t, m, "battle")
@@ -1540,20 +1543,20 @@ func TestSearchArrowsHelpWidths(t *testing.T) {
 	if m.gameCur != 1 || !m.searching {
 		t.Fatalf("arrows must browse without leaving search: cur=%d", m.gameCur)
 	}
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyUp}))
 	m = out.(Model)
 	if m.gameCur != 0 {
 		t.Fatalf("up must move back: cur=%d", m.gameCur)
 	}
 	// Help lists the search key; the search line fits narrow screens.
-	if view := m.View(); !strings.Contains(view, "search") {
+	if view := m.View().Content; !strings.Contains(view, "search") {
 		t.Fatalf("help must document search\n%s", view)
 	}
 	for _, w := range []int{120, 70, 40, 24} {
 		mm := resizeModel(t, m, w)
-		for i, ln := range strings.Split(mm.View(), "\n") {
+		for i, ln := range strings.Split(mm.View().Content, "\n") {
 			if got := lipgloss.Width(ln); got > w {
-				t.Fatalf("w=%d line %d overflows: %d\n%s", w, i, got, mm.View())
+				t.Fatalf("w=%d line %d overflows: %d\n%s", w, i, got, mm.View().Content)
 			}
 		}
 	}

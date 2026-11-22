@@ -4,7 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"cartridge/internal/i18n"
 )
@@ -124,9 +125,9 @@ func (m Model) layout() (cw, gw, mw int) {
 // View implements tea.Model.
 // Hovering the settings row swaps the games+metadata panes for the
 // settings panel; Enter moves the focus inside, Esc steps back out.
-func (m Model) View() string {
+func (m Model) View() tea.View {
 	if !m.ready {
-		return i18n.T("ui.waiting")
+		return tea.NewView(i18n.T("ui.waiting"))
 	}
 	var body string
 	cw, gw, mw := m.layout()
@@ -178,7 +179,10 @@ func (m Model) View() string {
 	}
 	parts = append(parts, m.renderInfo())
 	content = lipgloss.JoinVertical(lipgloss.Left, parts...)
-	return appStyle.Render(content)
+	v := tea.NewView(appStyle.Render(content))
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	return v
 }
 
 // column pads plain and pre-styled lines to exactly bodyH rows.

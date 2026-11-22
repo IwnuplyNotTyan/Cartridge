@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // Mouse support: click to select/focus, double-click to activate,
@@ -171,21 +171,22 @@ func (m Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if m.settEditing {
 		return m, nil
 	}
-	if tea.MouseEvent(msg).IsWheel() {
-		up := msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelLeft
-		return m.mouseWheel(msg.X, msg.Y, up)
-	}
-	if msg.Action != tea.MouseActionPress {
-		return m, nil
-	}
-	switch msg.Button {
-	case tea.MouseButtonLeft:
-		return m.mouseLeft(msg.X, msg.Y)
-	case tea.MouseButtonRight:
-		return m.mouseRight(msg.X, msg.Y)
+	event := msg.Mouse()
+	switch msg.(type) {
+	case tea.MouseWheelMsg:
+		up := event.Button == tea.MouseWheelUp || event.Button == tea.MouseWheelLeft
+		return m.mouseWheel(event.X, event.Y, up)
+	case tea.MouseClickMsg:
+		switch event.Button {
+		case tea.MouseLeft:
+			return m.mouseLeft(event.X, event.Y)
+		case tea.MouseRight:
+			return m.mouseRight(event.X, event.Y)
+		}
 	default:
 		return m, nil
 	}
+	return m, nil
 }
 
 // mouseLeft selects on single click, activates on double-click.
@@ -330,7 +331,7 @@ func (m Model) mouseLeftMeta(bodyY int) (tea.Model, tea.Cmd) {
 		m.mouseLastID = ""
 		return m, nil
 	}
-	line := m.meta.YOffset + (bodyY - 1)
+	line := m.meta.YOffset() + (bodyY - 1)
 	if line < 0 {
 		m.setFocus(PaneMeta)
 		m.mouseLastID = ""
@@ -580,7 +581,7 @@ func (m Model) mouseSettingsSimple(vis, n int) (tea.Model, tea.Cmd) {
 	}
 	if m.click(id) {
 		m.settCur = vis
-		return m.updateSettings(tea.KeyMsg{Type: tea.KeyEnter})
+		return m.updateSettings(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	}
 	m.settCur = vis
 	return m, nil

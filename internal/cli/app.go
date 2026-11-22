@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 
 	"cartridge/internal/config"
@@ -248,7 +248,7 @@ func runTUI(cmd *cobra.Command, _ []string) error {
 		ui.WithPlaytime(a.play),
 		ui.WithOverrides(a.over),
 		ui.WithFavorites(a.fav))
-	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion())
+	p := tea.NewProgram(m)
 	_, err = p.Run()
 	return err
 }

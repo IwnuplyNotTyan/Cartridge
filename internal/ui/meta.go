@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aymanbagabas/go-osc52/v2"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 
 	"cartridge/internal/emulate"
 	"cartridge/internal/i18n"
@@ -58,11 +58,11 @@ func (m *Model) metaFollowCursor(starts []int, total int) {
 	if cur+1 < len(starts) {
 		end = starts[cur+1] - 1
 	}
-	h := max(m.meta.Height, 1)
+	h := max(m.meta.Height(), 1)
 	switch {
-	case start < m.meta.YOffset:
+	case start < m.meta.YOffset():
 		m.meta.SetYOffset(start)
-	case end >= m.meta.YOffset+h:
+	case end >= m.meta.YOffset()+h:
 		m.meta.SetYOffset(end - h + 1)
 	}
 }
@@ -426,7 +426,7 @@ func (m Model) buildMetaRows() []metaRow {
 	if g == nil {
 		return nil
 	}
-	w := max(m.meta.Width, 20)
+	w := max(m.meta.Width(), 20)
 	vw := max(w-metaKeyWidth, 10)
 	kv := func(label, v string) metaRow {
 		return metaRow{kind: "kv", label: label, lines: wrapSoft(v, vw), copy: v}
@@ -586,7 +586,7 @@ func (m Model) renderMetaRows() (string, []int) {
 	if len(rows) == 0 {
 		return infoStyle.Render(i18n.T("meta.none")), nil
 	}
-	w := max(m.meta.Width, 20)
+	w := max(m.meta.Width(), 20)
 	var b strings.Builder
 	starts := make([]int, len(rows))
 	n := 0

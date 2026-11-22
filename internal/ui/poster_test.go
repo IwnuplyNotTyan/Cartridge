@@ -176,7 +176,7 @@ func TestPosterRenderFitsPane(t *testing.T) {
 	dir := t.TempDir()
 	writePosterPNG(t, dir, "aaa111", 60, 90)
 	m := posterTestModel(t, dir)
-	w := max(m.meta.Width, 20)
+	w := max(m.meta.Width(), 20)
 	content, _ := m.renderMetaRows()
 	for i, ln := range strings.Split(content, "\n") {
 		if lipgloss.Width(ln) > w {
@@ -184,7 +184,7 @@ func TestPosterRenderFitsPane(t *testing.T) {
 		}
 	}
 	// The image must be visible in the full view.
-	if view := m.View(); !strings.Contains(view, "▀") {
+	if view := m.View().Content; !strings.Contains(view, "▀") {
 		t.Fatalf("view must show poster preview\n%s", view)
 	}
 }
