@@ -193,6 +193,9 @@ func (m Model) activeQuery() string {
 // printable input filters the games list live, enter keeps the filter
 // and jumps to it, esc drops it. Arrows keep browsing the live results.
 func (m Model) updateSearch(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if key.Matches(msg, m.keys.Quit) { // ctrl+c still quits mid-input
+		return m, tea.Quit
+	}
 	switch msg.Key().Code {
 	case tea.KeyEsc:
 		m.searching = false
@@ -225,21 +228,17 @@ func (m Model) updateSearch(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.selectGame(m.gameCur + 1)
 		}
 		return m, nil
+	case ' ':
+		m.searchBuf = append(m.searchBuf, ' ')
+		m.refilter()
+		return m, nil
 	default:
 		if msg.Key().Text != "" {
 			m.searchBuf = append(m.searchBuf, []rune(msg.Key().Text)...)
 			m.refilter()
 		}
 		return m, nil
-	case ' ':
-		m.searchBuf = append(m.searchBuf, ' ')
-		m.refilter()
-		return m, nil
 	}
-	if key.Matches(msg, m.keys.Quit) { // ctrl+c still quits mid-input
-		return m, tea.Quit
-	}
-	return m, nil
 }
 
 func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
