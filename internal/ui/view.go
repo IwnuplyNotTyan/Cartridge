@@ -131,7 +131,9 @@ func (m Model) layout() (cw, gw, mw int) {
 func (m Model) View() tea.View {
 	v := m.ui.View(m.width, m.height, m.bloomView())
 	v.AltScreen = true
-	v.MouseMode = tea.MouseModeCellMotion
+	// Tooltips open on pointer movement; cell motion only reports movement
+	// while a mouse button is held in many terminals.
+	v.MouseMode = tea.MouseModeAllMotion
 	return v
 }
 
@@ -147,9 +149,13 @@ func (m Model) bloomView() bloom.Child {
 		if len(parts) > 0 {
 			parts = append(parts, bloom.Fixed(1, bloom.Text(sepStyle.Render(strings.TrimSuffix(strings.Repeat("│\n", m.bodyH()), "\n"))).NoWrap()))
 		}
-		pane := bloom.Fixed(w+1, bloom.Text(content).NoWrap())
+		span := w + 1
+		if p == PaneGames {
+			span++ // games have left and right padding
+		}
+		pane := bloom.Fixed(span, bloom.Text(content).NoWrap())
 		if m.focus != p {
-			pane = bloom.Fixed(w+1, bloom.Transition(1, bloom.Text(content).NoWrap(), fx.Dim{Amount: 0.45}))
+			pane = bloom.Fixed(span, bloom.Transition(1, bloom.Text(content).NoWrap(), fx.Dim{Amount: 0.45}))
 		}
 		parts = append(parts, pane)
 	}
@@ -196,9 +202,26 @@ func (m Model) bloomMetaPane(w int) bloom.Child {
 			continue
 		}
 		value := strings.Join(r.lines, " ")
+		if r.copy != "" && (r.kind == "kv" || r.kind == "cheats" || r.kind == "mods" || r.kind == "arts") {
+			value = r.copy
+		}
+		if r.kind == "title" || r.kind == "hash" {
+			value = r.copy
+		}
 		line := value
-		if r.label != "" {
-			line = r.label + ": " + value
+		switch r.kind {
+		case "title":
+			line = metaVal.Render(value)
+		case "id":
+			line = metaKey.Render(r.label) + metaID.Render(value)
+		case "hash":
+			line = dim(value)
+		case "kv", "recipe", "core", "cheats", "mods", "arts", "art":
+			line = metaKey.Render(r.label) + metaVal.Render(value)
+		default:
+			if r.label != "" {
+				line = r.label + ": " + value
+			}
 		}
 		if i == m.metaCur && m.focus == PaneMeta {
 			line = "│ " + line
@@ -213,7 +236,24 @@ func (m Model) bloomMetaPane(w int) bloom.Child {
 	}
 	content := bloom.Column(rows...)
 	title := bloom.Text(titleFor(i18n.T("pane.meta"), m.focus == PaneMeta, w)).Truncate()
-	return bloom.Column(title, bloom.Fill(bloom.Scroll(content, m.meta.YOffset())))
+	return bloom.Column(title, bloom.Fill(bloom.Scroll(content, m.bloomMetaOffset())))
+}
+
+// bloomMetaOffset maps the old viewport offset onto Bloom's compact rows.
+func (m Model) bloomMetaOffset() int {
+	offset, bloomOffset := m.meta.YOffset(), 0
+	for _, r := range m.metaRows {
+		h := 1
+		if r.kind == "poster" {
+			h = max(len(r.lines), 1)
+		}
+		if offset < h {
+			break
+		}
+		offset -= h
+		bloomOffset++
+	}
+	return bloomOffset
 }
 
 func (m Model) renderView() string {

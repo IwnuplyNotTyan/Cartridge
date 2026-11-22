@@ -33,6 +33,17 @@ func (m Model) settingsRows() int {
 // Returns (model, cmd, handledQuit) — handledQuit is true when the key
 // already produced a quit command.
 func (m Model) updateSettings(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	appendText := func() bool {
+		text := msg.Key().Text
+		if text == "" && len(msg.String()) == 1 {
+			text = msg.String()
+		}
+		if text == "" {
+			return false
+		}
+		m.settBuf = append(m.settBuf, []rune(text)...)
+		return true
+	}
 	// Inline editing: most keys go to the buffer.
 	// Recipes tab edits a patch field (emulator/args), Paths tab edits a path,
 	// Steam tab edits prefix/template/exe.
@@ -59,9 +70,7 @@ func (m Model) updateSettings(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.settBuf = append(m.settBuf, ' ')
 				return m, nil
 			default:
-				if len(msg.String()) == 1 {
-					m.settBuf = append(m.settBuf, []rune(msg.String())...)
-				}
+				appendText()
 				return m, nil
 			}
 		}
@@ -115,9 +124,7 @@ func (m Model) updateSettings(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.settBuf = append(m.settBuf, ' ')
 				return m, nil
 			default:
-				if len(msg.String()) == 1 {
-					m.settBuf = append(m.settBuf, []rune(msg.String())...)
-				}
+				appendText()
 				return m, nil
 			}
 		}
@@ -141,9 +148,7 @@ func (m Model) updateSettings(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.settBuf = append(m.settBuf, ' ')
 				return m, nil
 			default:
-				if len(msg.String()) == 1 {
-					m.settBuf = append(m.settBuf, []rune(msg.String())...)
-				}
+				appendText()
 				return m, nil
 			}
 		}
@@ -191,9 +196,7 @@ func (m Model) updateSettings(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		default:
 			// Ignore navigation keys while editing; type text instead.
-			if len(msg.String()) == 1 {
-				m.settBuf = append(m.settBuf, []rune(msg.String())...)
-			}
+			appendText()
 			return m, nil
 		}
 	}

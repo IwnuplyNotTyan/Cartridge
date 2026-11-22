@@ -48,16 +48,16 @@ func clampMetaCur(rows []metaRow, cur int) int {
 
 // metaFollowCursor scrolls the viewport so the cursor row stays visible.
 func (m *Model) metaFollowCursor(starts []int, total int) {
-	if len(m.metaRows) == 0 || len(starts) == 0 {
+	if len(m.metaRows) == 0 {
 		m.meta.SetYOffset(0)
 		return
 	}
-	cur := clamp(m.metaCur, 0, len(starts)-1)
-	start := starts[cur]
-	end := total - 1
-	if cur+1 < len(starts) {
-		end = starts[cur+1] - 1
+	cur := clamp(m.metaCur, 0, len(m.metaRows)-1)
+	start := 0
+	for i := 0; i < cur; i++ {
+		start += metaBloomHeight(m.metaRows[i])
 	}
+	end := start + metaBloomHeight(m.metaRows[cur]) - 1
 	h := max(m.meta.Height(), 1)
 	switch {
 	case start < m.meta.YOffset():
@@ -65,6 +65,13 @@ func (m *Model) metaFollowCursor(starts []int, total int) {
 	case end >= m.meta.YOffset()+h:
 		m.meta.SetYOffset(end - h + 1)
 	}
+}
+
+func metaBloomHeight(r metaRow) int {
+	if r.kind == "poster" {
+		return max(len(r.lines), 1)
+	}
+	return 1
 }
 
 // gameRecipe returns the effective recipe for g: a manually picked

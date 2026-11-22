@@ -325,34 +325,26 @@ func (m Model) mouseLeftMeta(bodyY int) (tea.Model, tea.Cmd) {
 		m.mouseLastID = ""
 		return m, nil
 	}
-	_, starts := m.renderMetaRows()
-	if len(m.metaRows) == 0 || len(starts) == 0 {
+	if len(m.metaRows) == 0 {
 		m.setFocus(PaneMeta)
 		m.mouseLastID = ""
 		return m, nil
 	}
-	line := m.meta.YOffset() + (bodyY - 1)
+	line := m.bloomMetaOffset() + (bodyY - 1)
 	if line < 0 {
 		m.setFocus(PaneMeta)
 		m.mouseLastID = ""
 		return m, nil
 	}
 	rowIdx := -1
-	for i, s := range starts {
-		var next int
-		if i+1 < len(starts) {
-			next = starts[i+1]
-		} else {
-			// total visual lines: every row wrote ≥1 line
-			next = s + max(len(m.metaRows[i].lines), 1)
-			if m.metaRows[i].sep {
-				next = s + 1
-			}
-		}
-		if line >= s && line < next {
+	pos := 0
+	for i, r := range m.metaRows {
+		next := pos + metaBloomHeight(r)
+		if line >= pos && line < next {
 			rowIdx = i
 			break
 		}
+		pos = next
 	}
 	if rowIdx < 0 || rowIdx >= len(m.metaRows) {
 		m.setFocus(PaneMeta)
