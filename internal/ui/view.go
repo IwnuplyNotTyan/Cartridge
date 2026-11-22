@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"bloomfx.dev/bloom"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
@@ -126,8 +127,15 @@ func (m Model) layout() (cw, gw, mw int) {
 // Hovering the settings row swaps the games+metadata panes for the
 // settings panel; Enter moves the focus inside, Esc steps back out.
 func (m Model) View() tea.View {
+	v := m.ui.View(m.width, m.height, bloom.Text(m.renderView()).NoWrap())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	return v
+}
+
+func (m Model) renderView() string {
 	if !m.ready {
-		return tea.NewView(i18n.T("ui.waiting"))
+		return i18n.T("ui.waiting")
 	}
 	var body string
 	cw, gw, mw := m.layout()
@@ -179,10 +187,7 @@ func (m Model) View() tea.View {
 	}
 	parts = append(parts, m.renderInfo())
 	content = lipgloss.JoinVertical(lipgloss.Left, parts...)
-	v := tea.NewView(appStyle.Render(content))
-	v.AltScreen = true
-	v.MouseMode = tea.MouseModeCellMotion
-	return v
+	return appStyle.Render(content)
 }
 
 // column pads plain and pre-styled lines to exactly bodyH rows.

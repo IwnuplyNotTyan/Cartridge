@@ -3,6 +3,7 @@ package ui
 import (
 	"time"
 
+	"bloomfx.dev/bloom"
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/viewport"
 	lipglossv2 "charm.land/lipgloss/v2"
@@ -29,6 +30,8 @@ type rescanMsg struct {
 
 // Model is the bubbletea root model.
 type Model struct {
+	ui *bloom.Root
+
 	games    []rom.Game
 	rows     []ConsoleRow // rows[0] is always Home; consCur == len(rows) is the settings entry
 	consCur  int
@@ -240,6 +243,7 @@ func WithSteam(s config.SteamConfig) Option {
 // New builds the model from an initial scan.
 func New(games []rom.Game, romDir, libPath string, opts ...Option) Model {
 	m := Model{
+		ui:      bloom.New(bloom.WithTooltips(bloom.Tooltips{Delay: 300 * time.Millisecond, MaxWidth: 70})),
 		romDir:  romDir,
 		libPath: libPath,
 		meta:    viewport.New(viewport.WithWidth(0), viewport.WithHeight(0)),
