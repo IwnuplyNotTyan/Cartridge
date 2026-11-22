@@ -8,6 +8,7 @@ import (
 	"bloomfx.dev/bloom/fx"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/exp/charmtone"
 
 	"cartridge/internal/i18n"
 )
@@ -159,7 +160,14 @@ func (m Model) bloomView() bloom.Child {
 		add(PaneGames, gw, m.renderGames(gw))
 	}
 	if mw > 0 {
-		add(PaneMeta, mw, m.renderMetaPane(mw))
+		if len(parts) > 0 {
+			parts = append(parts, bloom.Fixed(1, bloom.Text(sepStyle.Render(strings.TrimSuffix(strings.Repeat("│\n", m.bodyH()), "\n"))).NoWrap()))
+		}
+		var meta bloom.Child = m.bloomMetaPane(mw)
+		if m.focus != PaneMeta {
+			meta = bloom.Transition(1, meta, fx.Dim{Amount: 0.45})
+		}
+		parts = append(parts, bloom.Fixed(mw+1, meta))
 	}
 	body := bloom.Fixed(m.bodyH(), bloom.Row(parts...))
 	bottom := []bloom.Child{body}
@@ -171,6 +179,41 @@ func (m Model) bloomView() bloom.Child {
 	}
 	bottom = append(bottom, bloom.Text(m.renderInfo()).Truncate())
 	return bloom.Box(appStyle, bloom.Column(bottom...))
+}
+
+// bloomMetaPane gives every metadata row its own hit target. Truncate keeps
+// the pane to one line per field and Bloom unfolds the complete value in a
+// tooltip on hover.
+func (m Model) bloomMetaPane(w int) bloom.Child {
+	rows := make([]bloom.Child, 0, len(m.metaRows))
+	for i, r := range m.metaRows {
+		if r.sep {
+			rows = append(rows, bloom.Fixed(1, nil))
+			continue
+		}
+		if r.kind == "poster" {
+			rows = append(rows, bloom.Text("  "+strings.Join(r.lines, "\n  ")).NoWrap().NoTooltip())
+			continue
+		}
+		value := strings.Join(r.lines, " ")
+		line := value
+		if r.label != "" {
+			line = r.label + ": " + value
+		}
+		if i == m.metaCur && m.focus == PaneMeta {
+			line = "│ " + line
+		} else {
+			line = "  " + line
+		}
+		tip := r.copy
+		if tip == "" {
+			tip = value
+		}
+		rows = append(rows, bloom.Text(line).Truncate().Tooltip(tip).HoverStyle(lipgloss.NewStyle().Background(tone(charmtone.Char))))
+	}
+	content := bloom.Column(rows...)
+	title := bloom.Text(titleFor(i18n.T("pane.meta"), m.focus == PaneMeta, w)).Truncate()
+	return bloom.Column(title, bloom.Fill(bloom.Scroll(content, m.meta.YOffset())))
 }
 
 func (m Model) renderView() string {
