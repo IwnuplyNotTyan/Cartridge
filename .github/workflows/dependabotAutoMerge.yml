@@ -31,7 +31,7 @@ jobs:
         run: go test ./...
 
       - name: Install Nix
-        uses: cachix/install-nix-action@v31
+        uses: cachix/install-nix-action@v32
 
       - name: Update vendorHash
         run: ./nix/update-vendor-hash.sh
