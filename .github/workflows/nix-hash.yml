@@ -41,7 +41,7 @@ jobs:
         run: bash nix/tests/update-vendor-hash-test.sh
 
       - name: Install Nix
-        uses: cachix/install-nix-action@v31
+        uses: cachix/install-nix-action@v32
 
       - name: Update vendorHash
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
