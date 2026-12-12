@@ -140,24 +140,43 @@ func (m Model) View() tea.View {
 // bloomView keeps the existing layout calculations but makes each visible
 // pane a Bloom node, so inactive panes can be dimmed independently.
 func (m Model) bloomView() bloom.Child {
-	if !m.ready || m.runView || m.onSettingsRow() {
+	if !m.ready || m.runView {
 		return bloom.Text(m.renderView()).NoWrap()
+	}
+	bottom := []bloom.Child{m.bloomBody()}
+	if m.searching {
+		bottom = append(bottom, bloom.Text(m.renderSearch()).Truncate())
+	}
+	if m.showHelp {
+		bottom = append(bottom, bloom.Text(m.renderHelp()).NoWrap())
+	}
+	bottom = append(bottom, bloom.Text(m.renderInfo()).Truncate())
+	return bloom.Box(appStyle, bloom.Column(bottom...))
+}
+
+// bloomBody lays out the browser columns. The consoles column is the main
+// navigation and never dims; games and metadata dim when they are not
+// focused. With the settings entry selected, the panel replaces the right
+// side and stays dim until the focus moves inside it.
+func (m Model) bloomBody() bloom.Child {
+	if m.onSettingsRow() {
+		return m.bloomSettingsBody()
 	}
 	cw, gw, mw := m.layout()
 	parts := make([]bloom.Child, 0, 5)
 	add := func(p Pane, w int, content string) {
 		if len(parts) > 0 {
-			parts = append(parts, bloom.Fixed(1, bloom.Text(sepStyle.Render(strings.TrimSuffix(strings.Repeat("│\n", m.bodyH()), "\n"))).NoWrap()))
+			parts = append(parts, m.bloomSep())
 		}
 		span := w + 1
 		if p == PaneGames {
 			span++ // games have left and right padding
 		}
-		pane := bloom.Fixed(span, bloom.Text(content).NoWrap())
-		if m.focus != p {
-			pane = bloom.Fixed(span, bloom.Transition(1, bloom.Text(content).NoWrap(), fx.Dim{Amount: 0.45}))
+		var pane bloom.Child = bloom.Text(content).NoWrap()
+		if m.paneDimmed(p) {
+			pane = bloom.Transition(1, pane, fx.Dim{Amount: 0.45})
 		}
-		parts = append(parts, pane)
+		parts = append(parts, bloom.Fixed(span, pane))
 	}
 	if cw > 0 {
 		add(PaneConsoles, cw, m.renderConsoles(cw))
@@ -167,24 +186,62 @@ func (m Model) bloomView() bloom.Child {
 	}
 	if mw > 0 {
 		if len(parts) > 0 {
-			parts = append(parts, bloom.Fixed(1, bloom.Text(sepStyle.Render(strings.TrimSuffix(strings.Repeat("│\n", m.bodyH()), "\n"))).NoWrap()))
+			parts = append(parts, m.bloomSep())
 		}
 		var meta bloom.Child = m.bloomMetaPane(mw)
-		if m.focus != PaneMeta {
+		if m.paneDimmed(PaneMeta) {
 			meta = bloom.Transition(1, meta, fx.Dim{Amount: 0.45})
 		}
 		parts = append(parts, bloom.Fixed(mw+1, meta))
 	}
-	body := bloom.Fixed(m.bodyH(), bloom.Row(parts...))
-	bottom := []bloom.Child{body}
-	if m.searching {
-		bottom = append(bottom, bloom.Text(m.renderSearch()).Truncate())
+	return bloom.Fixed(m.bodyH(), bloom.Row(parts...))
+}
+
+// paneDimmed reports whether a pane drawn out of focus gets the bloom dim
+// backdrop. The consoles column is the app's main navigation and always
+// stays readable, so it never dims.
+func (m Model) paneDimmed(p Pane) bool {
+	return p != PaneConsoles && m.focus != p
+}
+
+// bloomSettingsBody mirrors renderView's settings branch: the consoles stay
+// on the left and the settings panel takes the games+metadata space (or the
+// whole body on tiny screens). While the panel is only previewed from the
+// settings row, bloom dims it; entering it (settActive) draws it bright.
+func (m Model) bloomSettingsBody() bloom.Child {
+	cw, gw, mw := m.layout()
+	sw := gw + mw
+	if gw > 0 && mw > 0 {
+		sw++ // the panel spans both panes and absorbs one divider
 	}
-	if m.showHelp {
-		bottom = append(bottom, bloom.Text(m.renderHelp()).NoWrap())
+	panel := func(w int, content string) bloom.Child {
+		var node bloom.Child = bloom.Text(content).NoWrap()
+		if m.settingsDimmed() {
+			node = bloom.Transition(1, node, fx.Dim{Amount: 0.45})
+		}
+		return bloom.Fixed(w, node)
 	}
-	bottom = append(bottom, bloom.Text(m.renderInfo()).Truncate())
-	return bloom.Box(appStyle, bloom.Column(bottom...))
+	if cw > 0 && sw > 0 {
+		return bloom.Fixed(m.bodyH(), bloom.Row(
+			bloom.Fixed(cw+1, bloom.Text(m.renderConsoles(cw)).NoWrap()),
+			m.bloomSep(),
+			panel(sw+1, m.column(m.renderSettingsLines(sw), sw, 1, 0)),
+		))
+	}
+	// Too narrow for two panes: settings take the whole body.
+	w := m.contentW()
+	return bloom.Fixed(m.bodyH(), bloom.Row(panel(w, strings.Join(m.renderSettingsLines(w), "\n"))))
+}
+
+// settingsDimmed reports whether the settings panel is only previewed from
+// the settings row; entering the panel (settActive) draws it bright.
+func (m Model) settingsDimmed() bool {
+	return !m.settActive
+}
+
+// bloomSep draws one column divider spanning the body height.
+func (m Model) bloomSep() bloom.Child {
+	return bloom.Fixed(1, bloom.Text(sepStyle.Render(strings.TrimSuffix(strings.Repeat("│\n", m.bodyH()), "\n"))).NoWrap())
 }
 
 // bloomMetaPane gives every metadata row its own hit target. Truncate keeps
