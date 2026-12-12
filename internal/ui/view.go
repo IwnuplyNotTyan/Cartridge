@@ -316,21 +316,12 @@ func valueStyleFor(r metaRow, value string) string {
 	return metaVal.Render(value)
 }
 
-// bloomMetaOffset maps the old viewport offset onto Bloom's compact rows.
+// bloomMetaOffset is the first visible metadata line. metaFollowCursor
+// already keeps this offset in Bloom's line units (a poster spans several
+// lines), so it is passed to Scroll as-is: collapsing it to a row index
+// made the pane lag behind a tall poster and lose the cursor below it.
 func (m Model) bloomMetaOffset() int {
-	offset, bloomOffset := m.meta.YOffset(), 0
-	for _, r := range m.metaRows {
-		h := 1
-		if r.kind == "poster" {
-			h = max(len(r.lines), 1)
-		}
-		if offset < h {
-			break
-		}
-		offset -= h
-		bloomOffset++
-	}
-	return bloomOffset
+	return max(m.meta.YOffset(), 0)
 }
 
 func (m Model) renderView() string {
