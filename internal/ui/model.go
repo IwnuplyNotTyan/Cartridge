@@ -28,6 +28,14 @@ type rescanMsg struct {
 	errs  []error
 }
 
+// gameHoverMsg reports the pointer entering (over) or leaving a game row.
+// It comes from the row's bloom hover handler, which keeps the mouse-only
+// action buttons tied to the row under the cursor.
+type gameHoverMsg struct {
+	id   string
+	over bool
+}
+
 // Model is the bubbletea root model.
 type Model struct {
 	ui *bloom.Root
@@ -159,6 +167,11 @@ type Model struct {
 	// the mouse handler (see mouse.go).
 	mouseLastID string
 	mouseLastAt time.Time
+
+	// hoverGameID is the game row under the pointer. The launch and
+	// favorite chips render only on that row, and only the mouse can
+	// reach them; keyboard focus never moves into them.
+	hoverGameID string
 }
 
 // launchDoneMsg reports an emulator run back to the model.

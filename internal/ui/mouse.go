@@ -198,7 +198,7 @@ func (m Model) mouseLeft(x, y int) (tea.Model, tea.Cmd) {
 	case locConsoles:
 		return m.mouseLeftConsoles(bodyY)
 	case locGames:
-		return m.mouseLeftGames(bodyY)
+		return m.mouseLeftGames(paneX, bodyY)
 	case locMeta:
 		return m.mouseLeftMeta(bodyY)
 	case locSettings:
@@ -286,7 +286,45 @@ func (m Model) mouseLeftConsoles(bodyY int) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) mouseLeftGames(bodyY int) (tea.Model, tea.Cmd) {
+// gameButton is one mouse-only action chip on a hovered game row.
+type gameButton int
+
+const (
+	gameHitNone gameButton = iota
+	gameHitLaunch
+	gameHitFavorite
+)
+
+// gameButtonAt maps a games-pane cell onto a chip of the hovered row.
+// paneX includes the pane's one-cell left padding, so content x starts at
+// one; the chips sit at the right edge, in the same cells bloomGameRow
+// draws them in.
+func (m Model) gameButtonAt(paneX, bodyY int) (gameButton, bool) {
+	if m.hoverGameID == "" {
+		return gameHitNone, false
+	}
+	start, end := m.gamesWindow()
+	idx := start + (bodyY - 1)
+	if bodyY < 1 || idx < start || idx >= end {
+		return gameHitNone, false
+	}
+	row := m.shelf[idx]
+	if row.kind != shelfGame || m.filtered[row.game].ID != m.hoverGameID {
+		return gameHitNone, false
+	}
+	_, gw, _ := m.layout()
+	x := paneX - 1
+	left := gw - gameBtnsW
+	switch {
+	case x >= left && x < left+gameBtnW:
+		return gameHitLaunch, true
+	case x >= left+gameBtnW+gameBtnGap && x < left+gameBtnsW:
+		return gameHitFavorite, true
+	}
+	return gameHitNone, false
+}
+
+func (m Model) mouseLeftGames(paneX, bodyY int) (tea.Model, tea.Cmd) {
 	if m.onSettingsRow() {
 		return m, nil
 	}
@@ -306,6 +344,18 @@ func (m Model) mouseLeftGames(bodyY int) (tea.Model, tea.Cmd) {
 	if row.kind != shelfGame {
 		m.setFocus(PaneGames)
 		m.mouseLastID = ""
+		return m, nil
+	}
+	if hit, ok := m.gameButtonAt(paneX, bodyY); ok {
+		m.mouseLastID = "" // a chip click never counts toward a double-click
+		m.selectGame(row.game)
+		m.setFocus(PaneGames)
+		switch hit {
+		case gameHitLaunch:
+			return m.launchSelected()
+		case gameHitFavorite:
+			return m, m.toggleFavorite()
+		}
 		return m, nil
 	}
 	id := fmt.Sprintf("game:%d", row.game)
@@ -372,12 +422,15 @@ func (m Model) mouseLeftMeta(bodyY int) (tea.Model, tea.Cmd) {
 // mouseRight launches a game under the cursor, otherwise steps back.
 func (m Model) mouseRight(x, y int) (tea.Model, tea.Cmd) {
 	m.mouseLastID = ""
-	loc, _, bodyY := m.locate(x, y)
+	loc, paneX, bodyY := m.locate(x, y)
 	if loc == locRun {
 		m.runView = false
 		return m, nil
 	}
 	if loc == locGames && bodyY > 0 && !m.onSettingsRow() {
+		if _, ok := m.gameButtonAt(paneX, bodyY); ok {
+			return m, nil // chips are left-button only
+		}
 		start, end := m.gamesWindow()
 		if idx := start + (bodyY - 1); idx >= start && idx < end {
 			if row := m.shelf[idx]; row.kind == shelfGame {

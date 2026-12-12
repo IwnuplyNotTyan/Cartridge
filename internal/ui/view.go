@@ -6,6 +6,7 @@ import (
 
 	"bloomfx.dev/bloom"
 	"bloomfx.dev/bloom/fx"
+	"bloomfx.dev/bloom/on"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/exp/charmtone"
@@ -164,7 +165,7 @@ func (m Model) bloomBody() bloom.Child {
 	}
 	cw, gw, mw := m.layout()
 	parts := make([]bloom.Child, 0, 5)
-	add := func(p Pane, w int, content string) {
+	add := func(p Pane, w int, pane bloom.Child) {
 		if len(parts) > 0 {
 			parts = append(parts, m.bloomSep())
 		}
@@ -172,17 +173,16 @@ func (m Model) bloomBody() bloom.Child {
 		if p == PaneGames {
 			span++ // games have left and right padding
 		}
-		var pane bloom.Child = bloom.Text(content).NoWrap()
 		if m.paneDimmed(p) {
 			pane = bloom.Transition(1, pane, fx.Dim{Amount: 0.45})
 		}
 		parts = append(parts, bloom.Fixed(span, pane))
 	}
 	if cw > 0 {
-		add(PaneConsoles, cw, m.renderConsoles(cw))
+		add(PaneConsoles, cw, bloom.Text(m.renderConsoles(cw)).NoWrap())
 	}
 	if gw > 0 {
-		add(PaneGames, gw, m.renderGames(gw))
+		add(PaneGames, gw, m.bloomGamesPane(gw))
 	}
 	if mw > 0 {
 		if len(parts) > 0 {
@@ -314,6 +314,78 @@ func valueStyleFor(r metaRow, value string) string {
 		return metaID.Render(value)
 	}
 	return metaVal.Render(value)
+}
+
+// bloomGamesPane draws the games column from the plain renderGames layout,
+// replacing game rows with bloom nodes. The hovered row gets the mouse-only
+// launch/favorite chips; every other row keeps the exact plain text so the
+// selection mark, star and sticky title stay unchanged.
+func (m Model) bloomGamesPane(w int) bloom.Child {
+	lines := strings.Split(m.renderGames(w), "\n")
+	start, end := m.gamesWindow()
+	rows := make([]bloom.Child, 0, len(lines))
+	for i, line := range lines {
+		idx := start + i - 1
+		if i == 0 || idx < start || idx >= end {
+			rows = append(rows, bloom.Text(line).NoWrap())
+			continue
+		}
+		row := m.shelf[idx]
+		if row.kind != shelfGame {
+			rows = append(rows, bloom.Text(line).NoWrap())
+			continue
+		}
+		rows = append(rows, m.bloomGameRow(w, row.game, line))
+	}
+	return bloom.Column(rows...)
+}
+
+// bloomGameRow gives one game row a stable ID and a hover handler. While
+// the pointer is on it, the row is rebuilt as [pad|title|▶|gap|★|pad] so the
+// chips sit at the right edge; otherwise the plain line is shown untouched.
+func (m Model) bloomGameRow(w, game int, plain string) bloom.Child {
+	g := m.filtered[game]
+	rowID := "game:" + g.ID
+	hover := on.Hover(func(over bool) tea.Cmd {
+		return func() tea.Msg { return gameHoverMsg{id: g.ID, over: over} }
+	})
+	if m.hoverGameID != g.ID {
+		return bloom.Text(plain).NoWrap().ID(bloom.ID(rowID)).On(hover)
+	}
+
+	leftW := w - gameBtnsW
+	left := fit("  "+truncate(g.Title, max(leftW-2, 1)), leftW)
+	if game == m.gameCur {
+		left = styledRow(left)
+	}
+	favOn := m.favorites.Has(g.ID)
+	favGlyph, favTip := gameBtnStarOff, i18n.T("games.tip.favorite")
+	if favOn {
+		favGlyph, favTip = gameBtnStarOn, i18n.T("games.tip.unfavorite")
+	}
+	gap := lipgloss.NewStyle()
+	if game == m.gameCur {
+		gap = selStyle
+	}
+	pad := bloom.Text(" ").NoWrap()
+	return bloom.Row(
+		pad,
+		bloom.Text(left).NoWrap(),
+		gameChip(gameBtnLaunch, false, i18n.T("games.tip.launch"), "launch:"+g.ID),
+		bloom.Text(" ").Style(gap),
+		gameChip(favGlyph, favOn, favTip, "favorite:"+g.ID),
+		pad,
+	).ID(bloom.ID(rowID)).On(hover)
+}
+
+// gameChip is one borderless 3-cell game row button: the glyph with a cell
+// of air on each side, a dark chip background, and a lighter hover style.
+func gameChip(glyph string, star bool, tip, id string) bloom.TextNode {
+	style := gameBtnStyle
+	if star {
+		style = gameBtnStarStyle
+	}
+	return bloom.Text(" " + glyph + " ").Style(style).HoverStyle(gameBtnHoverStyle).Tooltip(tip).ID(bloom.ID(id))
 }
 
 // bloomMetaOffset is the first visible metadata line. metaFollowCursor
@@ -465,6 +537,18 @@ func (m Model) renderConsoles(w int) string {
 	}
 	return m.column(lines, w, 0, 1)
 }
+
+// Bookkeeping for the mouse-only game row chips: each chip is three
+// cells (" ▶ "), the two chips sit at the right edge with one cell
+// between them.
+const (
+	gameBtnW       = 3
+	gameBtnGap     = 1
+	gameBtnsW      = gameBtnW*2 + gameBtnGap
+	gameBtnLaunch  = "▶"
+	gameBtnStarOn  = "★"
+	gameBtnStarOff = "☆"
+)
 
 func (m Model) renderGames(w int) string {
 	title := i18n.T("games.title.all", len(m.filtered))

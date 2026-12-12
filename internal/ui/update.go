@@ -150,6 +150,14 @@ func (m Model) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		}
 		return m, nil
 
+	case gameHoverMsg:
+		if msg.over {
+			m.hoverGameID = msg.id
+		} else if m.hoverGameID == msg.id {
+			m.hoverGameID = ""
+		}
+		return m, nil
+
 	case tea.KeyPressMsg:
 		return m.updateKey(msg)
 	case tea.PasteMsg:
