@@ -188,7 +188,7 @@ func (m Model) bloomBody() bloom.Child {
 		if len(parts) > 0 {
 			parts = append(parts, m.bloomSep())
 		}
-		var meta bloom.Child = m.bloomMetaPane(mw)
+		meta := m.bloomMetaPane(mw)
 		if m.paneDimmed(PaneMeta) {
 			meta = bloom.Transition(1, meta, fx.Dim{Amount: 0.45})
 		}
