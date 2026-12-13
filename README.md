@@ -147,8 +147,9 @@ go build -o ./bin/cartridge main.go
 ## 🛠️ Libraries Used
 - [Bubble Tea](https://github.com/charmbracelet/bubbletea) — TUI framework, core architecture
     - [Bubbles](https://github.com/charmbracelet/bubbles) — Modular widgets/components
-    - [Charmtone](github.com/charmbracelet/x/exp/charmtone) — Color Pallet 
+    - [Bloom](bloomfx.dev) — Visual effects
 - [Lip Gloss](https://github.com/charmbracelet/lipgloss) — Terminal styling
+  - [Charmtone](github.com/charmbracelet/x/exp/charmtone) — Color Pallet
 - [Log](https://github.com/charmbracelet/log) — Pretty logs
 - [Go Osc52](https://github.com/aymanbagabas/go-osc52/v2) — Copy text to clipboard
 - [Cobra](https://github.com/spf13/cobra) — CLI commands and flags
