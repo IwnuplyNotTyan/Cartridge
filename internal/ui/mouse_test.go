@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"cartridge/internal/emulate"
 	"cartridge/internal/i18n"
@@ -11,20 +11,20 @@ import (
 	"path/filepath"
 )
 
-func mouseClick(x, y int) tea.MouseMsg {
-	return tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft}
+func mouseClick(x, y int) tea.MouseClickMsg {
+	return tea.MouseClickMsg(tea.Mouse{X: x, Y: y, Button: tea.MouseLeft})
 }
 
-func mouseRight(x, y int) tea.MouseMsg {
-	return tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonRight}
+func mouseRight(x, y int) tea.MouseClickMsg {
+	return tea.MouseClickMsg(tea.Mouse{X: x, Y: y, Button: tea.MouseRight})
 }
 
-func mouseWheel(x, y int, up bool) tea.MouseMsg {
-	b := tea.MouseButtonWheelDown
+func mouseWheel(x, y int, up bool) tea.MouseWheelMsg {
+	b := tea.MouseWheelDown
 	if up {
-		b = tea.MouseButtonWheelUp
+		b = tea.MouseWheelUp
 	}
-	return tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: b}
+	return tea.MouseWheelMsg(tea.Mouse{X: x, Y: y, Button: b})
 }
 
 // layout for the default 120x30 model: consoles X 1..36, games 38..81,

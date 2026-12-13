@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"cartridge/internal/config"
 	"cartridge/internal/i18n"

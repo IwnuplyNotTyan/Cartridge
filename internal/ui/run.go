@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/key"
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"cartridge/internal/i18n"
 	"cartridge/internal/rom"
@@ -172,7 +172,7 @@ func (m *Model) killRun() {
 // browser (the game keeps running), arrows page the tail. Manual
 // scrolling leaves follow mode; scrolling back to the bottom resumes
 // it. Everything else is ignored so game-list keys never fire here.
-func (m Model) updateRunView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateRunView(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if msg.String() == "esc" {
 		m.runView = false
 		return m, nil

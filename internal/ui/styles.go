@@ -1,9 +1,10 @@
 package ui
 
 import (
+	"image/color"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/exp/charmtone"
 )
 
@@ -11,7 +12,7 @@ import (
 const appGap = 1
 
 // tone maps a CharmTone key onto a lipgloss color.
-func tone(k charmtone.Key) lipgloss.Color { return lipgloss.Color(k.Hex()) }
+func tone(k charmtone.Key) color.Color { return lipgloss.Color(k.Hex()) }
 
 var (
 	accent   = tone(charmtone.Charple) // focused pane title / selection
@@ -42,6 +43,10 @@ var (
 	metaKey     = lipgloss.NewStyle().Foreground(dimText).Width(metaKeyWidth)
 	metaVal     = lipgloss.NewStyle().Foreground(brightTx)
 	metaID      = lipgloss.NewStyle().Foreground(idColor).Bold(true)
+	// Mouse-only game row chips: a dark borderless pill, lighter on hover.
+	gameBtnStyle      = lipgloss.NewStyle().Foreground(tone(charmtone.Smoke)).Background(tone(charmtone.Char)).Bold(true)
+	gameBtnStarStyle  = gameBtnStyle.Foreground(tone(charmtone.Yam))
+	gameBtnHoverStyle = lipgloss.NewStyle().Foreground(tone(charmtone.Butter)).Background(tone(charmtone.Iron)).Bold(true)
 )
 
 // idlePathRow renders "  Label: value" fitted to w cells where only the

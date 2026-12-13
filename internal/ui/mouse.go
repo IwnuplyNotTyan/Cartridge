@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // Mouse support: click to select/focus, double-click to activate,
@@ -171,21 +171,22 @@ func (m Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if m.settEditing {
 		return m, nil
 	}
-	if tea.MouseEvent(msg).IsWheel() {
-		up := msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelLeft
-		return m.mouseWheel(msg.X, msg.Y, up)
-	}
-	if msg.Action != tea.MouseActionPress {
-		return m, nil
-	}
-	switch msg.Button {
-	case tea.MouseButtonLeft:
-		return m.mouseLeft(msg.X, msg.Y)
-	case tea.MouseButtonRight:
-		return m.mouseRight(msg.X, msg.Y)
+	event := msg.Mouse()
+	switch msg.(type) {
+	case tea.MouseWheelMsg:
+		up := event.Button == tea.MouseWheelUp || event.Button == tea.MouseWheelLeft
+		return m.mouseWheel(event.X, event.Y, up)
+	case tea.MouseClickMsg:
+		switch event.Button {
+		case tea.MouseLeft:
+			return m.mouseLeft(event.X, event.Y)
+		case tea.MouseRight:
+			return m.mouseRight(event.X, event.Y)
+		}
 	default:
 		return m, nil
 	}
+	return m, nil
 }
 
 // mouseLeft selects on single click, activates on double-click.
@@ -197,7 +198,7 @@ func (m Model) mouseLeft(x, y int) (tea.Model, tea.Cmd) {
 	case locConsoles:
 		return m.mouseLeftConsoles(bodyY)
 	case locGames:
-		return m.mouseLeftGames(bodyY)
+		return m.mouseLeftGames(paneX, bodyY)
 	case locMeta:
 		return m.mouseLeftMeta(bodyY)
 	case locSettings:
@@ -285,7 +286,45 @@ func (m Model) mouseLeftConsoles(bodyY int) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) mouseLeftGames(bodyY int) (tea.Model, tea.Cmd) {
+// gameButton is one mouse-only action chip on a hovered game row.
+type gameButton int
+
+const (
+	gameHitNone gameButton = iota
+	gameHitLaunch
+	gameHitFavorite
+)
+
+// gameButtonAt maps a games-pane cell onto a chip of the hovered row.
+// paneX includes the pane's one-cell left padding, so content x starts at
+// one; the chips sit at the right edge, in the same cells bloomGameRow
+// draws them in.
+func (m Model) gameButtonAt(paneX, bodyY int) (gameButton, bool) {
+	if m.hoverGameID == "" {
+		return gameHitNone, false
+	}
+	start, end := m.gamesWindow()
+	idx := start + (bodyY - 1)
+	if bodyY < 1 || idx < start || idx >= end {
+		return gameHitNone, false
+	}
+	row := m.shelf[idx]
+	if row.kind != shelfGame || m.filtered[row.game].ID != m.hoverGameID {
+		return gameHitNone, false
+	}
+	_, gw, _ := m.layout()
+	x := paneX - 1
+	left := gw - gameBtnsW
+	switch {
+	case x >= left && x < left+gameBtnW:
+		return gameHitLaunch, true
+	case x >= left+gameBtnW+gameBtnGap && x < left+gameBtnsW:
+		return gameHitFavorite, true
+	}
+	return gameHitNone, false
+}
+
+func (m Model) mouseLeftGames(paneX, bodyY int) (tea.Model, tea.Cmd) {
 	if m.onSettingsRow() {
 		return m, nil
 	}
@@ -307,6 +346,18 @@ func (m Model) mouseLeftGames(bodyY int) (tea.Model, tea.Cmd) {
 		m.mouseLastID = ""
 		return m, nil
 	}
+	if hit, ok := m.gameButtonAt(paneX, bodyY); ok {
+		m.mouseLastID = "" // a chip click never counts toward a double-click
+		m.selectGame(row.game)
+		m.setFocus(PaneGames)
+		switch hit {
+		case gameHitLaunch:
+			return m.launchSelected()
+		case gameHitFavorite:
+			return m, m.toggleFavorite()
+		}
+		return m, nil
+	}
 	id := fmt.Sprintf("game:%d", row.game)
 	if m.click(id) {
 		m.selectGame(row.game)
@@ -324,34 +375,26 @@ func (m Model) mouseLeftMeta(bodyY int) (tea.Model, tea.Cmd) {
 		m.mouseLastID = ""
 		return m, nil
 	}
-	_, starts := m.renderMetaRows()
-	if len(m.metaRows) == 0 || len(starts) == 0 {
+	if len(m.metaRows) == 0 {
 		m.setFocus(PaneMeta)
 		m.mouseLastID = ""
 		return m, nil
 	}
-	line := m.meta.YOffset + (bodyY - 1)
+	line := m.bloomMetaOffset() + (bodyY - 1)
 	if line < 0 {
 		m.setFocus(PaneMeta)
 		m.mouseLastID = ""
 		return m, nil
 	}
 	rowIdx := -1
-	for i, s := range starts {
-		var next int
-		if i+1 < len(starts) {
-			next = starts[i+1]
-		} else {
-			// total visual lines: every row wrote ≥1 line
-			next = s + max(len(m.metaRows[i].lines), 1)
-			if m.metaRows[i].sep {
-				next = s + 1
-			}
-		}
-		if line >= s && line < next {
+	pos := 0
+	for i, r := range m.metaRows {
+		next := pos + metaBloomHeight(r)
+		if line >= pos && line < next {
 			rowIdx = i
 			break
 		}
+		pos = next
 	}
 	if rowIdx < 0 || rowIdx >= len(m.metaRows) {
 		m.setFocus(PaneMeta)
@@ -379,12 +422,15 @@ func (m Model) mouseLeftMeta(bodyY int) (tea.Model, tea.Cmd) {
 // mouseRight launches a game under the cursor, otherwise steps back.
 func (m Model) mouseRight(x, y int) (tea.Model, tea.Cmd) {
 	m.mouseLastID = ""
-	loc, _, bodyY := m.locate(x, y)
+	loc, paneX, bodyY := m.locate(x, y)
 	if loc == locRun {
 		m.runView = false
 		return m, nil
 	}
 	if loc == locGames && bodyY > 0 && !m.onSettingsRow() {
+		if _, ok := m.gameButtonAt(paneX, bodyY); ok {
+			return m, nil // chips are left-button only
+		}
 		start, end := m.gamesWindow()
 		if idx := start + (bodyY - 1); idx >= start && idx < end {
 			if row := m.shelf[idx]; row.kind == shelfGame {
@@ -580,7 +626,7 @@ func (m Model) mouseSettingsSimple(vis, n int) (tea.Model, tea.Cmd) {
 	}
 	if m.click(id) {
 		m.settCur = vis
-		return m.updateSettings(tea.KeyMsg{Type: tea.KeyEnter})
+		return m.updateSettings(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	}
 	m.settCur = vis
 	return m, nil

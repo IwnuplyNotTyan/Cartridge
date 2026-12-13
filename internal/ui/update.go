@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"charm.land/bubbles/v2/key"
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"cartridge/internal/i18n"
 	"cartridge/internal/library"
@@ -14,10 +14,11 @@ import (
 
 // Update: bubbletea messages, search and launch.
 // Init implements tea.Model.
-func (m Model) Init() tea.Cmd { return nil }
+func (m Model) Init() tea.Cmd { return m.ui.Init() }
 
 // Update implements tea.Model.
-func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m Model) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
+	defer func() { cmd = tea.Batch(cmd, m.ui.Update(msg)) }()
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -149,9 +150,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	case tea.KeyMsg:
+	case gameHoverMsg:
+		if msg.over {
+			m.hoverGameID = msg.id
+		} else if m.hoverGameID == msg.id {
+			m.hoverGameID = ""
+		}
+		return m, nil
+
+	case tea.KeyPressMsg:
 		return m.updateKey(msg)
-	case tea.MouseMsg:
+	case tea.PasteMsg:
+		return m.updatePaste(msg)
+	case tea.MouseClickMsg:
+		return m.updateMouse(msg)
+	case tea.MouseWheelMsg:
 		return m.updateMouse(msg)
 	}
 	return m, nil
@@ -189,8 +202,11 @@ func (m Model) activeQuery() string {
 // updateSearch handles keys while the search input line is open:
 // printable input filters the games list live, enter keeps the filter
 // and jumps to it, esc drops it. Arrows keep browsing the live results.
-func (m Model) updateSearch(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
+func (m Model) updateSearch(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if key.Matches(msg, m.keys.Quit) { // ctrl+c still quits mid-input
+		return m, tea.Quit
+	}
+	switch msg.Key().Code {
 	case tea.KeyEsc:
 		m.searching = false
 		m.searchBuf = nil
@@ -222,18 +238,20 @@ func (m Model) updateSearch(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.selectGame(m.gameCur + 1)
 		}
 		return m, nil
-	case tea.KeyRunes, tea.KeySpace:
-		m.searchBuf = append(m.searchBuf, msg.Runes...)
+	case ' ':
+		m.searchBuf = append(m.searchBuf, ' ')
 		m.refilter()
 		return m, nil
+	default:
+		if msg.Key().Text != "" {
+			m.searchBuf = append(m.searchBuf, []rune(msg.Key().Text)...)
+			m.refilter()
+		}
+		return m, nil
 	}
-	if key.Matches(msg, m.keys.Quit) { // ctrl+c still quits mid-input
-		return m, tea.Quit
-	}
-	return m, nil
 }
 
-func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := m.keys
 	if m.settActive {
 		return m.updateSettings(msg)
@@ -390,9 +408,9 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, k.Down):
 			m.metaMove(1)
 		case key.Matches(msg, k.PageUp):
-			m.metaMove(-max(m.meta.Height-1, 1))
+			m.metaMove(-max(m.meta.Height()-1, 1))
 		case key.Matches(msg, k.PageDown):
-			m.metaMove(max(m.meta.Height-1, 1))
+			m.metaMove(max(m.meta.Height()-1, 1))
 		case key.Matches(msg, k.Top):
 			m.metaEdge(false)
 		case key.Matches(msg, k.Bottom):
@@ -432,6 +450,6 @@ func (m Model) rescanCmd() tea.Cmd {
 
 func (m *Model) sizeMeta() {
 	_, _, mw := m.layout()
-	m.meta.Width = max(mw, 10)
-	m.meta.Height = max(m.bodyH()-1, 3) // one line for the METADATA title
+	m.meta.SetWidth(max(mw, 10))
+	m.meta.SetHeight(max(m.bodyH()-1, 3)) // one line for the METADATA title
 }

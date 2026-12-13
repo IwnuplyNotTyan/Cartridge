@@ -18,9 +18,15 @@
         if system == "x86_64-darwin"
         then nixpkgs-darwinx86.legacyPackages.${system}
         else nixpkgs.legacyPackages.${system};
+      # nixpkgs-darwinx86 tracks Go 1.27.5 on every platform, while the
+      # unstable input can lag behind on security fixes. Use it for the
+      # toolchain so release builds get the fixed standard library.
+      goPkgsFor = system: nixpkgs-darwinx86.legacyPackages.${system};
       version = "0.1.0";
       hmModule = import ./nix/home-manager.nix { inherit self; };
-      mkCartridge = pkgs: pkgs.buildGo127Module {
+      mkCartridge = pkgs: goPkgs: (pkgs.buildGo127Module.override {
+        go = goPkgs.go_1_27;
+      }) {
         pname = "cartridge";
         inherit version;
         src = self;
@@ -28,7 +34,7 @@
         # Updated automatically by nix/update-vendor-hash.sh.
         # Run it locally after changing go.mod/go.sum:
         #   ./nix/update-vendor-hash.sh
-        vendorHash = "sha256-IvHGBUqV/Ibpu14SAF/06Sd9rOIf/Epeq6sBI5ifep4=";
+        vendorHash = "sha256-8uatrOpthEsBIra8hktU1xyoJf1a1OfaEzEbE5+QWJA=";
 
         ldflags = [
           "-s"
@@ -45,9 +51,10 @@
       packages = forAllSystems (system:
         let
           pkgs = pkgsFor system;
+          goPkgs = goPkgsFor system;
         in
         {
-          default = mkCartridge pkgs;
+          default = mkCartridge pkgs goPkgs;
         });
       homeModules.default = hmModule;
       devShells = forAllSystems (system:
@@ -57,7 +64,7 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
-              go_1_27
+              (goPkgsFor system).go_1_27
               gotools
               golangci-lint
               govulncheck

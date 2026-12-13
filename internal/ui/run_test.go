@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"cartridge/internal/emulate"
 	"cartridge/internal/i18n"
@@ -53,7 +53,7 @@ func TestLaunchOpensLogView(t *testing.T) {
 	if !strings.Contains(m.status, "starting Battletoads") {
 		t.Fatalf("status = %q", m.status)
 	}
-	if view := m.View(); !strings.Contains(view, "Battletoads") || !strings.Contains(view, "running") {
+	if view := m.View().Content; !strings.Contains(view, "Battletoads") || !strings.Contains(view, "running") {
 		t.Fatalf("log screen must show title + state\n%s", view)
 	}
 }
@@ -101,7 +101,7 @@ func TestRunLogStreamsAndCaps(t *testing.T) {
 	if m.runScroll != m.runMaxScroll() {
 		t.Fatalf("follow must stick to bottom: %d vs %d", m.runScroll, m.runMaxScroll())
 	}
-	if view := m.View(); !strings.Contains(view, "filler") {
+	if view := m.View().Content; !strings.Contains(view, "filler") {
 		t.Fatalf("bottom must be visible\n%s", view)
 	}
 }
@@ -127,7 +127,7 @@ func TestRunLogDoneSealsTail(t *testing.T) {
 		t.Fatalf("playtime status = %q", m.status)
 	}
 	// Esc leaves the log screen, the sealed tail stays for later.
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	if out.(Model).runView {
 		t.Fatalf("esc must leave the log screen")
 	}
@@ -171,9 +171,9 @@ func TestRunViewOverflow(t *testing.T) {
 	m = out.(Model)
 	for _, w := range []int{120, 70, 40, 24} {
 		mm := resizeModel(t, m, w)
-		for i, ln := range strings.Split(mm.View(), "\n") {
+		for i, ln := range strings.Split(mm.View().Content, "\n") {
 			if got := lipgloss.Width(ln); got > w {
-				t.Fatalf("w=%d line %d overflows: %d\n%s", w, i, got, mm.View())
+				t.Fatalf("w=%d line %d overflows: %d\n%s", w, i, got, mm.View().Content)
 			}
 		}
 	}

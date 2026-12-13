@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"charm.land/bubbles/v2/key"
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"cartridge/internal/config"
 	"cartridge/internal/emulate"
@@ -32,13 +32,24 @@ func (m Model) settingsRows() int {
 // updateSettings handles keys while in settings mode.
 // Returns (model, cmd, handledQuit) — handledQuit is true when the key
 // already produced a quit command.
-func (m Model) updateSettings(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateSettings(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	appendText := func() bool {
+		text := msg.Key().Text
+		if text == "" && len(msg.String()) == 1 {
+			text = msg.String()
+		}
+		if text == "" {
+			return false
+		}
+		m.settBuf = append(m.settBuf, []rune(text)...)
+		return true
+	}
 	// Inline editing: most keys go to the buffer.
 	// Recipes tab edits a patch field (emulator/args), Paths tab edits a path,
 	// Steam tab edits prefix/template/exe.
 	if m.settEditing {
 		if m.settTab == TabRecipes {
-			switch msg.Type {
+			switch msg.Key().Code {
 			case tea.KeyEnter:
 				editTimer := m.saveRecipeEdit()
 				m.settEditing = false
@@ -55,21 +66,16 @@ func (m Model) updateSettings(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 					m.settBuf = m.settBuf[:len(m.settBuf)-1]
 				}
 				return m, nil
-			case tea.KeyRunes:
-				m.settBuf = append(m.settBuf, msg.Runes...)
-				return m, nil
-			case tea.KeySpace:
+			case ' ':
 				m.settBuf = append(m.settBuf, ' ')
 				return m, nil
 			default:
-				if len(msg.String()) == 1 {
-					m.settBuf = append(m.settBuf, []rune(msg.String())...)
-				}
+				appendText()
 				return m, nil
 			}
 		}
 		if m.settTab == TabSteam {
-			switch msg.Type {
+			switch msg.Key().Code {
 			case tea.KeyEnter:
 				v := strings.TrimSpace(string(m.settBuf))
 				switch m.settCur {
@@ -114,21 +120,16 @@ func (m Model) updateSettings(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 					m.settBuf = m.settBuf[:len(m.settBuf)-1]
 				}
 				return m, nil
-			case tea.KeyRunes:
-				m.settBuf = append(m.settBuf, msg.Runes...)
-				return m, nil
-			case tea.KeySpace:
+			case ' ':
 				m.settBuf = append(m.settBuf, ' ')
 				return m, nil
 			default:
-				if len(msg.String()) == 1 {
-					m.settBuf = append(m.settBuf, []rune(msg.String())...)
-				}
+				appendText()
 				return m, nil
 			}
 		}
 		if m.settTab == TabIcons {
-			switch msg.Type {
+			switch msg.Key().Code {
 			case tea.KeyEnter:
 				editTimer := m.saveIconsEdit(strings.TrimSpace(string(m.settBuf)))
 				m.settEditing = false
@@ -143,20 +144,15 @@ func (m Model) updateSettings(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 					m.settBuf = m.settBuf[:len(m.settBuf)-1]
 				}
 				return m, nil
-			case tea.KeyRunes:
-				m.settBuf = append(m.settBuf, msg.Runes...)
-				return m, nil
-			case tea.KeySpace:
+			case ' ':
 				m.settBuf = append(m.settBuf, ' ')
 				return m, nil
 			default:
-				if len(msg.String()) == 1 {
-					m.settBuf = append(m.settBuf, []rune(msg.String())...)
-				}
+				appendText()
 				return m, nil
 			}
 		}
-		switch msg.Type {
+		switch msg.Key().Code {
 		case tea.KeyEnter:
 			v := config.ExpandPath(string(m.settBuf))
 			if strings.TrimSpace(v) != "" {
@@ -195,17 +191,12 @@ func (m Model) updateSettings(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.settBuf = m.settBuf[:len(m.settBuf)-1]
 			}
 			return m, nil
-		case tea.KeyRunes:
-			m.settBuf = append(m.settBuf, msg.Runes...)
-			return m, nil
-		case tea.KeySpace:
+		case ' ':
 			m.settBuf = append(m.settBuf, ' ')
 			return m, nil
 		default:
 			// Ignore navigation keys while editing; type text instead.
-			if len(msg.String()) == 1 {
-				m.settBuf = append(m.settBuf, []rune(msg.String())...)
-			}
+			appendText()
 			return m, nil
 		}
 	}
@@ -384,7 +375,7 @@ func (m Model) updateSettings(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "K":
 			return m, m.moveRecipe(-1)
 		}
-		switch msg.Type {
+		switch msg.Key().Code {
 		case tea.KeyDelete, tea.KeyBackspace:
 			return m, m.dropRecipePatch()
 		}
@@ -459,6 +450,20 @@ func (m Model) updateSettings(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// Global rescan from any settings tab.
 	if key.Matches(msg, k.Rescan) {
 		return m, m.reloadRecipes()
+	}
+	return m, nil
+}
+
+// updatePaste accepts bracketed-paste input for editable settings fields.
+// Newlines are not valid in any of these single-line values (including API
+// keys), so strip their transport delimiters without changing the payload.
+func (m Model) updatePaste(msg tea.PasteMsg) (tea.Model, tea.Cmd) {
+	if !m.settActive || !m.settEditing {
+		return m, nil
+	}
+	text := strings.NewReplacer("\r", "", "\n", "").Replace(msg.Content)
+	if text != "" {
+		m.settBuf = append(m.settBuf, []rune(text)...)
 	}
 	return m, nil
 }

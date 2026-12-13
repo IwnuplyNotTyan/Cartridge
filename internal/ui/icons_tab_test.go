@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"cartridge/internal/i18n"
 )
@@ -25,7 +25,7 @@ func iconsModel(t *testing.T) Model {
 func TestIconsTabVisible(t *testing.T) {
 	i18n.Set(i18n.En)
 	m := iconsModel(t)
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{"Icons", "Source", "SteamGridDB key", "Cache dir", "Fetch missing icons", "Prune orphaned"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("icons tab must show %q\n%s", want, view)
@@ -55,7 +55,7 @@ func TestIconsStatsShowHeroes(t *testing.T) {
 	if m.iconsCached != 1 || m.iconsWides != 1 || m.iconsHeroes != 1 {
 		t.Fatalf("cached=%d wides=%d heroes=%d", m.iconsCached, m.iconsWides, m.iconsHeroes)
 	}
-	if view := m.View(); !strings.Contains(view, "1 icons + 1 wides + 1 heroes") {
+	if view := m.View().Content; !strings.Contains(view, "1 icons + 1 wides + 1 heroes") {
 		t.Fatalf("stats must show wides and heroes\n%s", view)
 	}
 }
@@ -86,7 +86,7 @@ func TestIconsProviderCycles(t *testing.T) {
 	m.settCur = iconsRowProvider
 	want := []string{"libretro", "steamgriddb", "off", "auto"}
 	for _, w := range want {
-		out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 		m = out.(Model)
 		if m.steam.IconsProvider != w {
 			t.Fatalf("provider = %q, want %q", m.steam.IconsProvider, w)
@@ -111,18 +111,18 @@ func TestIconsProviderCycles(t *testing.T) {
 func TestIconsKeyEditMasked(t *testing.T) {
 	m := iconsModel(t)
 	m.settCur = iconsRowKey
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if !m.settEditing {
 		t.Fatalf("enter on key row must start editing")
 	}
 	m.settBuf = []rune("secret-key-123")
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if m.steam.SteamGridDBKey != "secret-key-123" {
 		t.Fatalf("key = %q", m.steam.SteamGridDBKey)
 	}
-	view := m.View()
+	view := m.View().Content
 	if strings.Contains(view, "secret-key-123") {
 		t.Fatalf("key must be masked on screen\n%s", view)
 	}
@@ -146,7 +146,7 @@ func TestIconsPruneRemovesOrphans(t *testing.T) {
 	}
 	mk(orphan)
 	m.settCur = iconsRowPrune
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	m = out.(Model)
 	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
 		t.Fatalf("orphan must be pruned")
@@ -188,7 +188,7 @@ func TestIconsSyncGuards(t *testing.T) {
 	m := iconsModel(t)
 	m.steam.IconsProvider = "off"
 	m.settCur = iconsRowSync
-	out, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	mm := out.(Model)
 	if mm.iconsActive {
 		t.Fatalf("provider off must not start sync")
@@ -197,7 +197,7 @@ func TestIconsSyncGuards(t *testing.T) {
 	m = iconsModel(t)
 	m.steam.IconsProvider = "steamgriddb"
 	m.steam.SteamGridDBKey = ""
-	out, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	out, _ = m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	mm = out.(Model)
 	if mm.iconsActive {
 		t.Fatalf("steamgriddb without key must not start sync")

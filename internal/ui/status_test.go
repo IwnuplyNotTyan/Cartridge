@@ -29,7 +29,7 @@ func TestStatusExpiry(t *testing.T) {
 	if m.status != "" {
 		t.Fatalf("status = %q, want empty", m.status)
 	}
-	if view := m.View(); !strings.Contains(view, "Battletoads") {
+	if view := m.View().Content; !strings.Contains(view, "Battletoads") {
 		t.Fatalf("cleared bar must show the game\n%s", view)
 	}
 }

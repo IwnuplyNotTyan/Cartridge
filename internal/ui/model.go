@@ -3,9 +3,10 @@ package ui
 import (
 	"time"
 
+	"bloomfx.dev/bloom"
 	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/viewport"
 	lipglossv2 "charm.land/lipgloss/v2"
-	"github.com/charmbracelet/bubbles/viewport"
 	"github.com/charmbracelet/x/exp/charmtone"
 
 	"cartridge/internal/cheats"
@@ -27,8 +28,18 @@ type rescanMsg struct {
 	errs  []error
 }
 
+// gameHoverMsg reports the pointer entering (over) or leaving a game row.
+// It comes from the row's bloom hover handler, which keeps the mouse-only
+// action buttons tied to the row under the cursor.
+type gameHoverMsg struct {
+	id   string
+	over bool
+}
+
 // Model is the bubbletea root model.
 type Model struct {
+	ui *bloom.Root
+
 	games    []rom.Game
 	rows     []ConsoleRow // rows[0] is always Home; consCur == len(rows) is the settings entry
 	consCur  int
@@ -156,6 +167,11 @@ type Model struct {
 	// the mouse handler (see mouse.go).
 	mouseLastID string
 	mouseLastAt time.Time
+
+	// hoverGameID is the game row under the pointer. The launch and
+	// favorite chips render only on that row, and only the mouse can
+	// reach them; keyboard focus never moves into them.
+	hoverGameID string
 }
 
 // launchDoneMsg reports an emulator run back to the model.
@@ -240,9 +256,10 @@ func WithSteam(s config.SteamConfig) Option {
 // New builds the model from an initial scan.
 func New(games []rom.Game, romDir, libPath string, opts ...Option) Model {
 	m := Model{
+		ui:      bloom.New(bloom.WithTooltips(bloom.Tooltips{Delay: 300 * time.Millisecond, MaxWidth: 70})),
 		romDir:  romDir,
 		libPath: libPath,
-		meta:    viewport.New(0, 0),
+		meta:    viewport.New(viewport.WithWidth(0), viewport.WithHeight(0)),
 		keys:    newKeyMap(),
 		help:    help.New(),
 		showArt: true,
