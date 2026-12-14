@@ -34,7 +34,7 @@
         # Updated automatically by nix/update-vendor-hash.sh.
         # Run it locally after changing go.mod/go.sum:
         #   ./nix/update-vendor-hash.sh
-        vendorHash = "sha256-8uatrOpthEsBIra8hktU1xyoJf1a1OfaEzEbE5+QWJA=";
+        vendorHash = "sha256-VJM4sktXfxchgFGnIAK5Pp9eIsFDn0kZIMHBkHyY0Dc=";
 
         ldflags = [
           "-s"
