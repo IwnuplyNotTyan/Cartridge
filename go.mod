@@ -13,7 +13,7 @@ require (
 	github.com/charmbracelet/fang v1.0.1
 	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/charmbracelet/x/exp/charmtone v0.1.1
-	github.com/mattn/go-runewidth v0.0.33
+	github.com/mattn/go-runewidth v0.0.34
 	github.com/olsonb97/RomPatcher.go v1.0.0
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/sys v0.51.0
