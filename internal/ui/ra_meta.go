@@ -2,7 +2,7 @@ package ui
 
 import (
 	"context"
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- RetroAchievements identifies ROMs by MD5.
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +12,7 @@ import (
 	"cartridge/internal/mods"
 	"cartridge/internal/ra"
 	"cartridge/internal/rom"
+
 	tea "charm.land/bubbletea/v2"
 )
 
@@ -101,7 +102,7 @@ func (m *Model) syncRA(g rom.Game) tea.Cmd {
 			if readErr != nil {
 				return raSyncDoneMsg{gameID: g.ID, err: readErr}
 			}
-			id, err = c.FindMD5(context.Background(), consoleID, fmt.Sprintf("%x", md5.Sum(romBytes)), g.Title)
+			id, err = c.FindMD5(context.Background(), consoleID, fmt.Sprintf("%x", md5.Sum(romBytes)), g.Title) // #nosec G401 -- MD5 is required by the RA ROM hash protocol.
 			if err != nil {
 				return raSyncDoneMsg{gameID: g.ID, err: err}
 			}

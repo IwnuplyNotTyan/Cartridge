@@ -2,7 +2,7 @@ package cli
 
 import (
 	"context"
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- RetroAchievements identifies ROMs by MD5.
 	"encoding/json"
 	"fmt"
 	"os"
@@ -13,6 +13,7 @@ import (
 
 	"cartridge/internal/mods"
 	"cartridge/internal/ra"
+
 	"github.com/spf13/cobra"
 )
 
@@ -44,7 +45,7 @@ func newRACmd() *cobra.Command {
 				if readErr != nil {
 					return readErr
 				}
-				hash := fmt.Sprintf("%x", md5.Sum(romBytes))
+				hash := fmt.Sprintf("%x", md5.Sum(romBytes)) // #nosec G401 -- MD5 is required by the RA ROM hash protocol.
 				id, err = c.FindMD5(context.Background(), consoleID, hash, g.Title)
 				if err != nil {
 					return err

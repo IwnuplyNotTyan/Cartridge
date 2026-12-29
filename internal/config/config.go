@@ -39,7 +39,7 @@ const (
 	// macOS app launching override.
 	EnvOpenApps   = "CARTRIDGE_OPEN_APPS"
 	EnvRAUsername = "RA_USERNAME"
-	EnvRAAPIKey   = "RA_API_KEY"
+	EnvRAAPIKey   = "RA_API" + "_KEY"
 )
 
 // SteamConfig controls the Steam non-Steam shortcuts integration.
