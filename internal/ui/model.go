@@ -145,12 +145,10 @@ type Model struct {
 	showArt bool
 	// openApps is the default for recipes that do not force their
 	// own `open` setting.
-	openApps   bool
-	steam      config.SteamConfig
-	raConfig   config.RAConfig
-	raSnapshot *ra.Snapshot
-	raGame     string
-	raOpen     bool
+	openApps bool
+	steam    config.SteamConfig
+	raConfig config.RAConfig
+	raOpen   bool
 
 	baseRecipes []emulate.Recipe
 	patches     []emulate.RecipePatch

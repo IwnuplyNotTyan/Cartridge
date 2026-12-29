@@ -78,13 +78,6 @@ func (m Model) raRows(g rom.Game, width int) []metaRow {
 	return rows
 }
 
-func percent(n, total int) int {
-	if total == 0 {
-		return 0
-	}
-	return n * 100 / total
-}
-
 func (m *Model) syncRA(g rom.Game) tea.Cmd {
 	id := m.raConfig.Games[g.ID]
 	c := ra.Client{Username: m.raConfig.Username, APIKey: m.raConfig.APIKey, CacheDir: raCacheDir(), TTL: 24 * time.Hour}
