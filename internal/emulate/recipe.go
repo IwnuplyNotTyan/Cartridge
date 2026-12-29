@@ -358,7 +358,11 @@ func (r Recipe) Command(g rom.Game, openApps bool) (*exec.Cmd, error) {
 		}
 		// -W keeps `open` alive until the app quits, so playtime and the
 		// TUI run screen follow the real game session.
-		openArgs := append([]string{"-W", "-a", app}, args...)
+		openArgs := []string{"-W", "-a", app}
+		if len(args) > 0 {
+			openArgs = append(openArgs, "--args")
+			openArgs = append(openArgs, args...)
+		}
 		cmd = exec.Command("open", openArgs...)
 	} else {
 		cmd = exec.Command(r.Emulator, args...)

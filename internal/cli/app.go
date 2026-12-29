@@ -245,6 +245,7 @@ func runTUI(cmd *cobra.Command, _ []string) error {
 		ui.WithShowArt(a.cfg.ShowArt),
 		ui.WithOpenApps(a.cfg.OpenApps),
 		ui.WithSteam(a.cfg.Steam),
+		ui.WithRA(a.cfg.RA),
 		ui.WithPlaytime(a.play),
 		ui.WithOverrides(a.over),
 		ui.WithFavorites(a.fav))

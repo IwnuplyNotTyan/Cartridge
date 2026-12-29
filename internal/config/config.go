@@ -37,7 +37,9 @@ const (
 	// Poster preview overrides.
 	EnvShowArt = "CARTRIDGE_SHOW_ART"
 	// macOS app launching override.
-	EnvOpenApps = "CARTRIDGE_OPEN_APPS"
+	EnvOpenApps   = "CARTRIDGE_OPEN_APPS"
+	EnvRAUsername = "RA_USERNAME"
+	EnvRAAPIKey   = "RA_API" + "_KEY"
 )
 
 // SteamConfig controls the Steam non-Steam shortcuts integration.
@@ -124,6 +126,14 @@ type File struct {
 	// `open` setting: launch through `open -a` (macOS apps) when true.
 	OpenApps *bool        `json:"open_apps,omitempty"`
 	Steam    *SteamConfig `json:"steam,omitempty"`
+	RA       RAConfig     `json:"ra,omitempty"`
+}
+
+type RAConfig struct {
+	Username string         `json:"username,omitempty"`
+	APIKey   string         `json:"api_key,omitempty"`
+	Games    map[string]int `json:"games,omitempty"`
+	Consoles map[string]int `json:"consoles,omitempty"`
 }
 
 // Config is the fully resolved runtime configuration.
@@ -139,6 +149,7 @@ type Config struct {
 	CheatsDir  string
 	OpenApps   bool
 	Steam      SteamConfig
+	RA         RAConfig
 	ConfigFile string // file actually read ("" when none)
 }
 
@@ -281,6 +292,13 @@ func Resolve(dirFlag, libFlag, langFlag, cfgFlag, recipesFlag string) (Config, e
 	}
 
 	steam := DefaultSteamConfig()
+	raCfg := f.RA
+	if v := strings.TrimSpace(os.Getenv(EnvRAUsername)); v != "" {
+		raCfg.Username = v
+	}
+	if v := strings.TrimSpace(os.Getenv(EnvRAAPIKey)); v != "" {
+		raCfg.APIKey = v
+	}
 	if f.Steam != nil {
 		steam = *f.Steam
 		// Empty template in an explicit section means "use default".
@@ -330,6 +348,7 @@ func Resolve(dirFlag, libFlag, langFlag, cfgFlag, recipesFlag string) (Config, e
 		CheatsDir:  expandPath(firstNonEmpty(os.Getenv(EnvCheats), f.CheatsDir, DefaultCheatsDir())),
 		OpenApps:   openApps,
 		Steam:      steam,
+		RA:         raCfg,
 		ConfigFile: used,
 	}, nil
 }
@@ -382,6 +401,7 @@ func (c Config) ToFile() File {
 		CheatsDir: c.CheatsDir,
 		OpenApps:  &openApps,
 		Steam:     &steam,
+		RA:        c.RA,
 	}
 }
 

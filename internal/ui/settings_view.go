@@ -24,6 +24,8 @@ func (m Model) settingsRows() int {
 		return steamRowsFor(m)
 	case TabIcons:
 		return iconsRowsFor()
+	case TabRA:
+		return 2
 	default:
 		return len(pathEntries())
 	}
@@ -152,6 +154,38 @@ func (m Model) updateSettings(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 		}
+		if m.settTab == TabRA {
+			switch msg.Key().Code {
+			case tea.KeyEnter:
+				v := strings.TrimSpace(string(m.settBuf))
+				if m.settCur == 0 {
+					m.raConfig.Username = v
+				} else {
+					m.raConfig.APIKey = v
+				}
+				m.settEditing = false
+				m.settBuf = nil
+				if err := m.persistSettings(); err != nil {
+					return m, m.setStatus(i18n.T("status.sett.save_fail", err))
+				}
+				return m, m.setStatus(i18n.T("status.sett.saved"))
+			case tea.KeyEsc:
+				m.settEditing = false
+				m.settBuf = nil
+				return m, nil
+			case tea.KeyBackspace:
+				if len(m.settBuf) > 0 {
+					m.settBuf = m.settBuf[:len(m.settBuf)-1]
+				}
+				return m, nil
+			case ' ':
+				m.settBuf = append(m.settBuf, ' ')
+				return m, nil
+			default:
+				appendText()
+				return m, nil
+			}
+		}
 		switch msg.Key().Code {
 		case tea.KeyEnter:
 			v := config.ExpandPath(string(m.settBuf))
@@ -246,6 +280,11 @@ func (m Model) updateSettings(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.settCur = 0
 		m.settField = -1
 		m.refreshIconsStat()
+		return m, nil
+	case "6":
+		m.settTab = TabRA
+		m.settCur = 0
+		m.settField = -1
 		return m, nil
 	}
 	// Tab switches tabs (like "example | example | etc" navigation).
@@ -446,6 +485,16 @@ func (m Model) updateSettings(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if key.Matches(msg, k.Rescan) {
 			return m, m.startIconsSync()
 		}
+	case TabRA:
+		if key.Matches(msg, k.Select) {
+			m.settEditing = true
+			if m.settCur == 0 {
+				m.settBuf = []rune(m.raConfig.Username)
+			} else {
+				m.settBuf = []rune(m.raConfig.APIKey)
+			}
+			return m, nil
+		}
 	}
 	// Global rescan from any settings tab.
 	if key.Matches(msg, k.Rescan) {
@@ -504,6 +553,8 @@ func (m Model) renderSettingsLines(w int) []string {
 		lines = append(lines, m.renderSteamTab(w)...)
 	case TabIcons:
 		lines = append(lines, m.renderIconsTab(w)...)
+	case TabRA:
+		lines = append(lines, m.renderRATab(w)...)
 	default:
 		lines = append(lines, m.renderPathsTab(w)...)
 	}

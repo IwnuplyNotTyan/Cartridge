@@ -68,6 +68,7 @@ tracks favorites and playtime, manages mods and cheats.`,
 		newSteamCmd(),
 		newModsCmd(),
 		newCheatsCmd(),
+		newRACmd(),
 		newDoctorCmd(),
 	)
 

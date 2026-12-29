@@ -1,15 +1,18 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"cartridge/internal/emulate"
+	"cartridge/internal/ra"
 	"cartridge/internal/rom"
 )
 
@@ -101,6 +104,17 @@ Play time is recorded unless --no-stats is given.`,
 			proc.Stderr = os.Stderr
 			runErr := proc.Run()
 			elapsed := time.Since(start)
+			if raID := a.cfg.RA.Games[g.ID]; raID > 0 {
+				cacheDir := os.Getenv("XDG_CACHE_HOME")
+				if cacheDir == "" {
+					home, _ := os.UserHomeDir()
+					cacheDir = filepath.Join(home, ".cache")
+				}
+				client := ra.Client{Username: a.cfg.RA.Username, APIKey: a.cfg.RA.APIKey, CacheDir: filepath.Join(cacheDir, "cartridge", "ra"), TTL: 24 * time.Hour}
+				if _, syncErr := client.Get(context.Background(), raID, true); syncErr != nil {
+					fmt.Fprintf(os.Stderr, "cartridge: RetroAchievements sync failed: %v\n", syncErr)
+				}
+			}
 			if !noStats {
 				a.play.Add(g.ID, elapsed)
 				_ = a.play.Save()

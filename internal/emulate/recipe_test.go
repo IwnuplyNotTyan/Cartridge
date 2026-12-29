@@ -118,7 +118,7 @@ func TestCommandOpenLauncher(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Command: %v", err)
 	}
-	want := []string{"open", "-W", "-a", "OpenEmu", "/x/battle.nes"}
+	want := []string{"open", "-W", "-a", "OpenEmu", "--args", "/x/battle.nes"}
 	if len(cmd.Args) != len(want) {
 		t.Fatalf("args = %q, want %q", cmd.Args, want)
 	}

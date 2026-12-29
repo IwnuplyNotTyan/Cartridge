@@ -26,6 +26,24 @@ Add games, mods (aka hack's) and cheats, install emulators and then play!
 
 For CLI usage, check `--help`
 
+## RetroAchievements
+
+Set your RetroAchievements username and Web API key in the **RetroAchievements** tab in settings, or provide `RA_USERNAME` and `RA_API_KEY` as environment variables. Cartridge has built-in system IDs (for example, GBA `5` and SNES `3`) and tries to match games by ROM hash and title.
+
+To pin a game to a specific RetroAchievements GameID, add its local SHA256 and the numeric GameID to `~/.config/cartridge/config.json`:
+
+```json
+{
+  "ra": {
+    "games": {
+      "LOCAL_ROM_SHA256": 12345
+    }
+  }
+}
+```
+
+Find the RA GameID in the game's page URL (`retroachievements.org/game/12345`). The local SHA256 is shown by `cartridge info <game> --format json` as the game's `id`. An entry in `ra.games` overrides automatic matching. View or refresh achievements with `cartridge ra <game>` or `cartridge ra <game> --sync`.
+
 ---
 
 # 📚 Emulator support
