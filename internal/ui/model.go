@@ -17,6 +17,7 @@ import (
 	"cartridge/internal/mods"
 	"cartridge/internal/overrides"
 	"cartridge/internal/playtime"
+	"cartridge/internal/ra"
 	"cartridge/internal/rom"
 )
 
@@ -34,6 +35,12 @@ type rescanMsg struct {
 type gameHoverMsg struct {
 	id   string
 	over bool
+}
+
+type raSyncDoneMsg struct {
+	gameID   string
+	snapshot ra.Snapshot
+	err      error
 }
 
 // Model is the bubbletea root model.
@@ -138,8 +145,12 @@ type Model struct {
 	showArt bool
 	// openApps is the default for recipes that do not force their
 	// own `open` setting.
-	openApps bool
-	steam    config.SteamConfig
+	openApps   bool
+	steam      config.SteamConfig
+	raConfig   config.RAConfig
+	raSnapshot *ra.Snapshot
+	raGame     string
+	raOpen     bool
 
 	baseRecipes []emulate.Recipe
 	patches     []emulate.RecipePatch
@@ -252,6 +263,8 @@ func (m Model) openAppsEnabled() bool { return m.openApps }
 func WithSteam(s config.SteamConfig) Option {
 	return func(m *Model) { m.steam = s }
 }
+
+func WithRA(s config.RAConfig) Option { return func(m *Model) { m.raConfig = s } }
 
 // New builds the model from an initial scan.
 func New(games []rom.Game, romDir, libPath string, opts ...Option) Model {

@@ -270,6 +270,21 @@ func (m Model) bloomMetaPane(w int) bloom.Child {
 		switch r.kind {
 		case "title":
 			line = metaVal.Render(value)
+		case "ra-achievement":
+			mark := "✗ "
+			if strings.HasPrefix(value, "✓ ") {
+				mark = "✓ "
+			}
+			line = lipgloss.NewStyle().Foreground(lipgloss.Color(r.label)).Render(mark) + metaVal.Render(strings.TrimPrefix(strings.TrimPrefix(value, "✓ "), "✗ "))
+		case "ra-summary":
+			if n := strings.Index(value, "Achievements"); n >= 0 {
+				end := n + len("Achievements")
+				line = lipgloss.NewStyle().Foreground(dimText).Render(value[:end]) + metaVal.Render(value[end:])
+			} else {
+				line = metaVal.Render(value)
+			}
+		case "ra-sync", "ra-heading":
+			line = metaKey.Render(value)
 		case "id":
 			line = metaKey.Render(r.label) + metaID.Render(value)
 			keyed = true
@@ -289,6 +304,9 @@ func (m Model) bloomMetaPane(w int) bloom.Child {
 			line = "  " + line
 		}
 		tip := r.copy
+		if r.kind == "ra-achievement" {
+			tip = strings.TrimPrefix(strings.TrimPrefix(value, "✓ "), "✗ ")
+		}
 		if tip == "" {
 			tip = value
 		}

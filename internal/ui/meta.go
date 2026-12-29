@@ -197,6 +197,14 @@ func (m *Model) metaSelect() (tea.Model, tea.Cmd) {
 			return *m, nil
 		case "art", "poster":
 			return m.openArtSelected()
+		case "ra-sync":
+			if g := m.selected(); g != nil {
+				return *m, m.syncRA(*g)
+			}
+		case "ra-summary":
+			m.raOpen = !m.raOpen
+			m.refreshMeta()
+			return *m, nil
 		case "mod":
 			return m.launchModSelected()
 		case "mods":
@@ -484,6 +492,9 @@ func (m Model) buildMetaRows() []metaRow {
 				st.LastPlayed.Format("2006-01-02 15:04"))
 			rows = append(rows, kv(i18n.T("meta.played"), played))
 		}
+	}
+	if m.raConfig.Games[g.ID] > 0 || m.raConfig.Username != "" || m.raConfig.APIKey != "" {
+		rows = append(rows, m.raRows(*g, vw)...)
 	}
 	return rows
 }

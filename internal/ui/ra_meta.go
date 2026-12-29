@@ -1,0 +1,81 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"time"
+
+	"cartridge/internal/ra"
+	"cartridge/internal/rom"
+	tea "charm.land/bubbletea/v2"
+)
+
+func raCacheDir() string {
+	d := os.Getenv("XDG_CACHE_HOME")
+	if d == "" {
+		h, _ := os.UserHomeDir()
+		d = filepath.Join(h, ".cache")
+	}
+	return filepath.Join(d, "cartridge", "ra")
+}
+
+func (m Model) raRows(g rom.Game, width int) []metaRow {
+	id := m.raConfig.Games[g.ID]
+	rows := []metaRow{{sep: true}}
+	if id <= 0 {
+		return append(rows, metaRow{kind: "ra-summary", lines: []string{"Achievements —/— • — Points"}, copy: "Achievements not mapped to RetroAchievements"})
+	}
+	c := ra.Client{Username: m.raConfig.Username, APIKey: m.raConfig.APIKey, CacheDir: raCacheDir(), TTL: 24 * time.Hour}
+	s, ok := c.Cached(id)
+	items := make([]ra.Achievement, 0)
+	points, unlocked := 0, 0
+	if ok {
+		items = make([]ra.Achievement, 0, len(s.Game.Achievements))
+		for _, a := range s.Game.Achievements {
+			items = append(items, a)
+			if a.DateEarned != "" {
+				unlocked++
+				points += a.Points
+			}
+		}
+		sort.Slice(items, func(i, j int) bool { return items[i].Title < items[j].Title })
+	}
+	rows = append(rows, metaRow{kind: "ra-summary", lines: wrapSoft(fmt.Sprintf("%sAchievements %d/%d • %d Points", map[bool]string{true: "▾ ", false: "▸ "}[m.raOpen], unlocked, len(items), points), width), copy: "Show or hide RetroAchievements"})
+	if m.raOpen {
+		rows = append(rows, metaRow{kind: "ra-sync", lines: wrapSoft("↻ Rescan", width), copy: "Rescan RetroAchievements"})
+		for _, a := range items {
+			mark, color := "✗ ", "#e05a5a"
+			if a.DateEarned != "" {
+				mark, color = "✓ ", "#63c174"
+			}
+			text := mark + a.Title
+			rows = append(rows, metaRow{kind: "ra-achievement", lines: wrapSoft(text, width), copy: a.Title, label: color})
+		}
+		if !ok {
+			rows = append(rows, metaRow{lines: []string{"No achievement data cached"}})
+		}
+	}
+	return rows
+}
+
+func percent(n, total int) int {
+	if total == 0 {
+		return 0
+	}
+	return n * 100 / total
+}
+
+func (m *Model) syncRA(g rom.Game) tea.Cmd {
+	id := m.raConfig.Games[g.ID]
+	if id <= 0 {
+		return m.setStatus("No RetroAchievements game mapping configured")
+	}
+	c := ra.Client{Username: m.raConfig.Username, APIKey: m.raConfig.APIKey, CacheDir: raCacheDir(), TTL: 24 * time.Hour}
+	return func() tea.Msg {
+		s, err := c.Get(context.Background(), id, true)
+		return raSyncDoneMsg{gameID: g.ID, snapshot: s, err: err}
+	}
+}

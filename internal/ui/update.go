@@ -101,7 +101,23 @@ func (m Model) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			}
 		}
 		m.refreshMeta()
-		return m, m.setStatus(note)
+		var syncCmd tea.Cmd
+		if msg.err == nil && m.raConfig.Games[msg.gameID] > 0 {
+			for _, g := range m.games {
+				if g.ID == msg.gameID {
+					syncCmd = m.syncRA(g)
+					break
+				}
+			}
+		}
+		return m, tea.Batch(m.setStatus(note), syncCmd)
+
+	case raSyncDoneMsg:
+		m.refreshMeta()
+		if msg.err != nil {
+			return m, m.setStatus("RetroAchievements sync failed: " + msg.err.Error())
+		}
+		return m, m.setStatus("RetroAchievements synchronized")
 
 	case runLogMsg:
 		m.appendRunLine(msg.line)
