@@ -144,6 +144,11 @@
     "supported": true
   },
   "note": "multi-system frontend, per-console cores",
+  "core_extensions": {
+    "linux": ".so",
+    "darwin": ".dylib",
+    "windows": ".dll"
+  },
   "cores": {
     "3do": [
       "opera_libretro.so"
