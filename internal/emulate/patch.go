@@ -27,6 +27,7 @@ type RecipePatch struct {
 	Note         *string              `json:"note,omitempty"`
 	Cores        *map[string][]string `json:"cores,omitempty"`
 	CoreNames    *map[string]string   `json:"core_names,omitempty"`
+	CoreExtensions *map[string]string `json:"core_extensions,omitempty"`
 }
 
 type patchFile struct {
@@ -179,6 +180,11 @@ func ApplyPatches(base []Recipe, patches []RecipePatch) []Recipe {
 				np[id] = name
 			}
 			r.CoreNames = np
+		}
+		if p.CoreExtensions != nil {
+			np := make(map[string]string, len(*p.CoreExtensions))
+			for goos, ext := range *p.CoreExtensions { np[goos] = ext }
+			r.CoreExtensions = np
 		}
 	}
 	return out

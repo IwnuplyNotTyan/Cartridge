@@ -3,6 +3,7 @@ package emulate
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -80,6 +81,17 @@ func TestCoresFor(t *testing.T) {
 	if got := r.CoresFor("gba"); len(got) != 0 {
 		t.Fatalf("CoresFor(gba) must be empty: %+v", got)
 	}
+}
+
+func TestCoreForAppliesCurrentOSExtension(t *testing.T) {
+	core := "nestopia_libretro.so"
+	r := Recipe{Name: "ra", Cores: map[string][]string{"nes": {core}}, CoreExtensions: map[string]string{"linux": ".so", "darwin": ".dylib"}}
+	got, err := r.CoreFor("nes")
+	if err != nil { t.Fatal(err) }
+	wantExt := map[string]string{"darwin": ".dylib", "linux": ".so"}[runtime.GOOS]
+	if wantExt == "" { wantExt = filepath.Ext(core) }
+	want := strings.TrimSuffix(core, filepath.Ext(core)) + wantExt
+	if got != want { t.Fatalf("CoreFor() = %q, want %q", got, want) }
 }
 
 func TestMatchShortIDAndInnerExt(t *testing.T) {
