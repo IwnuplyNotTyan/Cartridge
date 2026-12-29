@@ -17,9 +17,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"runtime"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"cartridge/internal/rom"
@@ -174,7 +174,9 @@ func (r Recipe) coreForOS(core string) string {
 			break
 		}
 	}
-	if ext == "" { return core }
+	if ext == "" {
+		return core
+	}
 	return strings.TrimSuffix(core, filepath.Ext(core)) + ext
 }
 
