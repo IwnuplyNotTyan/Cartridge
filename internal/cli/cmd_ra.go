@@ -45,7 +45,7 @@ func newRACmd() *cobra.Command {
 					return readErr
 				}
 				hash := fmt.Sprintf("%x", md5.Sum(romBytes))
-				id, err = c.FindMD5(context.Background(), consoleID, hash)
+				id, err = c.FindMD5(context.Background(), consoleID, hash, g.Title)
 				if err != nil {
 					return err
 				}
@@ -55,7 +55,13 @@ func newRACmd() *cobra.Command {
 			}
 		}
 		if id <= 0 {
-			return fmt.Errorf("no RetroAchievements GameID mapped for %q; set ra.games[%q] in config", g.Title, g.ID)
+			if a.cfg.RA.Consoles[g.ConsoleID] <= 0 {
+				return fmt.Errorf("no RetroAchievements GameID mapped for %q; add ra.consoles[%q] with the RA system ID (GBA is 5), or set ra.games[%q]", g.Title, g.ConsoleID, g.ID)
+			}
+			if a.cfg.RA.APIKey == "" {
+				return fmt.Errorf("no RA_API_KEY is configured; cannot search RA games for %q", g.Title)
+			}
+			return fmt.Errorf("no RA game matched %q by ROM MD5 or title in system %d; set ra.games[%q] manually", g.Title, a.cfg.RA.Consoles[g.ConsoleID], g.ID)
 		}
 		s, err := c.Get(context.Background(), id, refresh)
 		if err != nil {

@@ -47,7 +47,7 @@ type ListedGame struct {
 	Hashes []string `json:"Hashes"`
 }
 
-func (c Client) FindMD5(ctx context.Context, consoleID int, md5 string) (int, error) {
+func (c Client) FindMD5(ctx context.Context, consoleID int, md5 string, titles ...string) (int, error) {
 	if consoleID <= 0 {
 		return 0, fmt.Errorf("RA console ID is not configured")
 	}
@@ -94,6 +94,13 @@ func (c Client) FindMD5(ctx context.Context, consoleID int, md5 string) (int, er
 	for _, g := range games {
 		for _, h := range g.Hashes {
 			if strings.EqualFold(h, md5) {
+				return g.ID, nil
+			}
+		}
+	}
+	if len(titles) > 0 {
+		for _, g := range games {
+			if MatchTitle(g.Title, titles[0]) {
 				return g.ID, nil
 			}
 		}
@@ -168,5 +175,15 @@ func (c Client) Get(ctx context.Context, id int, refresh bool) (Snapshot, error)
 }
 
 func MatchTitle(a, b string) bool {
-	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
+	normalize := func(s string) string {
+		s = strings.ToLower(strings.TrimSpace(s))
+		var out strings.Builder
+		for _, r := range s {
+			if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+				out.WriteRune(r)
+			}
+		}
+		return out.String()
+	}
+	return normalize(a) != "" && normalize(a) == normalize(b)
 }
