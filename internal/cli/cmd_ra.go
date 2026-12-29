@@ -63,6 +63,9 @@ func newRACmd() *cobra.Command {
 			}
 			return fmt.Errorf("no RA game matched %q by ROM MD5 or title in system %d; set ra.games[%q] manually", g.Title, a.cfg.RA.Consoles[g.ConsoleID], g.ID)
 		}
+		if err := c.StoreMapping(g.ID, id); err != nil {
+			return err
+		}
 		s, err := c.Get(context.Background(), id, refresh)
 		if err != nil {
 			return err

@@ -102,9 +102,9 @@ func (m Model) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		}
 		m.refreshMeta()
 		var syncCmd tea.Cmd
-		if msg.err == nil && m.raConfig.Games[msg.gameID] > 0 {
+		if msg.err == nil {
 			for _, g := range m.games {
-				if g.ID == msg.gameID {
+				if g.ID == msg.gameID && (m.raConfig.Games[g.ID] > 0 || m.raConfig.Consoles[g.ConsoleID] > 0) {
 					syncCmd = m.syncRA(g)
 					break
 				}

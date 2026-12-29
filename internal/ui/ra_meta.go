@@ -2,12 +2,14 @@ package ui
 
 import (
 	"context"
+	"crypto/md5"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"time"
 
+	"cartridge/internal/mods"
 	"cartridge/internal/ra"
 	"cartridge/internal/rom"
 	tea "charm.land/bubbletea/v2"
@@ -24,11 +26,14 @@ func raCacheDir() string {
 
 func (m Model) raRows(g rom.Game, width int) []metaRow {
 	id := m.raConfig.Games[g.ID]
+	c := ra.Client{Username: m.raConfig.Username, APIKey: m.raConfig.APIKey, CacheDir: raCacheDir(), TTL: 24 * time.Hour}
+	if id <= 0 {
+		id = c.CachedMapping(g.ID)
+	}
 	rows := []metaRow{{sep: true}}
 	if id <= 0 {
 		return append(rows, metaRow{kind: "ra-summary", lines: []string{"Achievements —/— • — Points"}, copy: "Achievements not mapped to RetroAchievements"})
 	}
-	c := ra.Client{Username: m.raConfig.Username, APIKey: m.raConfig.APIKey, CacheDir: raCacheDir(), TTL: 24 * time.Hour}
 	s, ok := c.Cached(id)
 	items := make([]ra.Achievement, 0)
 	points, unlocked := 0, 0
@@ -70,11 +75,32 @@ func percent(n, total int) int {
 
 func (m *Model) syncRA(g rom.Game) tea.Cmd {
 	id := m.raConfig.Games[g.ID]
-	if id <= 0 {
-		return m.setStatus("No RetroAchievements game mapping configured")
-	}
 	c := ra.Client{Username: m.raConfig.Username, APIKey: m.raConfig.APIKey, CacheDir: raCacheDir(), TTL: 24 * time.Hour}
+	if id <= 0 {
+		id = c.CachedMapping(g.ID)
+	}
 	return func() tea.Msg {
+		var err error
+		if id <= 0 {
+			consoleID := m.raConfig.Consoles[g.ConsoleID]
+			if consoleID <= 0 {
+				return raSyncDoneMsg{gameID: g.ID, err: fmt.Errorf("set ra.consoles[%q] to the RA console ID", g.ConsoleID)}
+			}
+			romBytes, readErr := mods.ReadROMBytes(g.Path, g.Inner)
+			if readErr != nil {
+				return raSyncDoneMsg{gameID: g.ID, err: readErr}
+			}
+			id, err = c.FindMD5(context.Background(), consoleID, fmt.Sprintf("%x", md5.Sum(romBytes)), g.Title)
+			if err != nil {
+				return raSyncDoneMsg{gameID: g.ID, err: err}
+			}
+			if id <= 0 {
+				return raSyncDoneMsg{gameID: g.ID, err: fmt.Errorf("no RA game matched %q by ROM hash or title", g.Title)}
+			}
+			if err = c.StoreMapping(g.ID, id); err != nil {
+				return raSyncDoneMsg{gameID: g.ID, err: err}
+			}
+		}
 		s, err := c.Get(context.Background(), id, true)
 		return raSyncDoneMsg{gameID: g.ID, snapshot: s, err: err}
 	}

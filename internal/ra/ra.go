@@ -47,6 +47,37 @@ type ListedGame struct {
 	Hashes []string `json:"Hashes"`
 }
 
+func (c Client) mappingPath(localID string) string {
+	return filepath.Join(c.CacheDir, "mapping-"+localID+".json")
+}
+
+func (c Client) StoreMapping(localID string, gameID int) error {
+	if err := os.MkdirAll(c.CacheDir, 0755); err != nil {
+		return err
+	}
+	b, err := json.Marshal(struct {
+		GameID int `json:"game_id"`
+	}{gameID})
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(c.mappingPath(localID), b, 0600)
+}
+
+func (c Client) CachedMapping(localID string) int {
+	b, err := os.ReadFile(c.mappingPath(localID))
+	if err != nil {
+		return 0
+	}
+	var v struct {
+		GameID int `json:"game_id"`
+	}
+	if json.Unmarshal(b, &v) != nil {
+		return 0
+	}
+	return v.GameID
+}
+
 func (c Client) FindMD5(ctx context.Context, consoleID int, md5 string, titles ...string) (int, error) {
 	if consoleID <= 0 {
 		return 0, fmt.Errorf("RA console ID is not configured")
