@@ -32,7 +32,11 @@ func (m Model) raRows(g rom.Game, width int) []metaRow {
 	}
 	rows := []metaRow{{sep: true}}
 	if id <= 0 {
-		return append(rows, metaRow{kind: "ra-summary", lines: []string{"Achievements —/— • — Points"}, copy: "Achievements not mapped to RetroAchievements"})
+		rows = append(rows, metaRow{kind: "ra-summary", lines: []string{"▸ Achievements 0/0 • 0 Points"}, copy: "Show or hide RetroAchievements"})
+		if m.raConfig.Username != "" && m.raConfig.APIKey != "" && ra.ConsoleID(g.ConsoleID, m.raConfig.Consoles) > 0 {
+			rows = append(rows, metaRow{kind: "ra-sync", lines: wrapSoft("↻ Sync achievements", width), copy: "Sync achievements with RetroAchievements"})
+		}
+		return rows
 	}
 	s, ok := c.Cached(id)
 	items := make([]ra.Achievement, 0)
@@ -49,8 +53,15 @@ func (m Model) raRows(g rom.Game, width int) []metaRow {
 		sort.Slice(items, func(i, j int) bool { return items[i].Title < items[j].Title })
 	}
 	rows = append(rows, metaRow{kind: "ra-summary", lines: wrapSoft(fmt.Sprintf("%sAchievements %d/%d • %d Points", map[bool]string{true: "▾ ", false: "▸ "}[m.raOpen], unlocked, len(items), points), width), copy: "Show or hide RetroAchievements"})
+	if !ok && !m.raOpen && m.raConfig.Username != "" && m.raConfig.APIKey != "" {
+		rows = append(rows, metaRow{kind: "ra-sync", lines: wrapSoft("↻ Sync achievements", width), copy: "Sync achievements with RetroAchievements"})
+	}
 	if m.raOpen {
-		rows = append(rows, metaRow{kind: "ra-sync", lines: wrapSoft("↻ Rescan", width), copy: "Rescan RetroAchievements"})
+		if ok {
+			rows = append(rows, metaRow{kind: "ra-sync", lines: wrapSoft("↻ Rescan", width), copy: "Rescan RetroAchievements"})
+		} else if m.raConfig.Username != "" && m.raConfig.APIKey != "" {
+			rows = append(rows, metaRow{kind: "ra-sync", lines: wrapSoft("↻ Sync achievements", width), copy: "Sync achievements with RetroAchievements"})
+		}
 		for _, a := range items {
 			mark, color := "✗ ", "#e05a5a"
 			if a.DateEarned != "" {
@@ -59,7 +70,7 @@ func (m Model) raRows(g rom.Game, width int) []metaRow {
 			text := mark + a.Title
 			rows = append(rows, metaRow{kind: "ra-achievement", lines: wrapSoft(text, width), copy: a.Title, label: color})
 		}
-		if !ok {
+		if !ok && (m.raConfig.Username == "" || m.raConfig.APIKey == "") {
 			rows = append(rows, metaRow{lines: []string{"No achievement data cached"}})
 		}
 	}
