@@ -126,6 +126,7 @@
     "tests"
   ],
   "emulator": "retroarch",
+  "open": false,
   "args": [
     "-L",
     "{core}",
