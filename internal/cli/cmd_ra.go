@@ -39,7 +39,7 @@ func newRACmd() *cobra.Command {
 		refresh, _ := cmd.Flags().GetBool("sync")
 		id := a.cfg.RA.Games[g.ID]
 		if id == 0 {
-			if consoleID := a.cfg.RA.Consoles[g.ConsoleID]; consoleID > 0 {
+			if consoleID := ra.ConsoleID(g.ConsoleID, a.cfg.RA.Consoles); consoleID > 0 {
 				romBytes, readErr := mods.ReadROMBytes(g.Path, g.Inner)
 				if readErr != nil {
 					return readErr
@@ -55,13 +55,13 @@ func newRACmd() *cobra.Command {
 			}
 		}
 		if id <= 0 {
-			if a.cfg.RA.Consoles[g.ConsoleID] <= 0 {
+			if ra.ConsoleID(g.ConsoleID, a.cfg.RA.Consoles) <= 0 {
 				return fmt.Errorf("no RetroAchievements GameID mapped for %q; add ra.consoles[%q] with the RA system ID (GBA is 5), or set ra.games[%q]", g.Title, g.ConsoleID, g.ID)
 			}
 			if a.cfg.RA.APIKey == "" {
 				return fmt.Errorf("no RA_API_KEY is configured; cannot search RA games for %q", g.Title)
 			}
-			return fmt.Errorf("no RA game matched %q by ROM MD5 or title in system %d; set ra.games[%q] manually", g.Title, a.cfg.RA.Consoles[g.ConsoleID], g.ID)
+			return fmt.Errorf("no RA game matched %q by ROM MD5 or title in system %d; set ra.games[%q] manually", g.Title, ra.ConsoleID(g.ConsoleID, a.cfg.RA.Consoles), g.ID)
 		}
 		if err := c.StoreMapping(g.ID, id); err != nil {
 			return err

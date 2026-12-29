@@ -47,6 +47,23 @@ type ListedGame struct {
 	Hashes []string `json:"Hashes"`
 }
 
+// BuiltinConsoleIDs maps Cartridge's stable console keys to RA system IDs.
+// Values follow RetroAchievements' published system list; config overrides win.
+var BuiltinConsoleIDs = map[string]int{
+	"nes": 7, "snes": 3, "gb": 4, "gbc": 6, "gba": 5, "genesis": 1,
+	"gamegear": 15, "mastersystem": 11, "sega32x": 10, "sg-1000": 33,
+	"n64": 2, "fds": 81, "atari2600": 25, "atari7800": 51, "atarilynx": 13, "ngp": 14,
+	"pcengine": 8, "ds": 18, "psx": 12, "psp": 41, "gamecube": 16,
+	"wii": 19, "dreamcast": 40, "wonderswan": 53, "virtualboy": 28,
+}
+
+func ConsoleID(localID string, overrides map[string]int) int {
+	if id := overrides[localID]; id > 0 {
+		return id
+	}
+	return BuiltinConsoleIDs[localID]
+}
+
 func (c Client) mappingPath(localID string) string {
 	return filepath.Join(c.CacheDir, "mapping-"+localID+".json")
 }

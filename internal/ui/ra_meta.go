@@ -82,7 +82,7 @@ func (m *Model) syncRA(g rom.Game) tea.Cmd {
 	return func() tea.Msg {
 		var err error
 		if id <= 0 {
-			consoleID := m.raConfig.Consoles[g.ConsoleID]
+			consoleID := ra.ConsoleID(g.ConsoleID, m.raConfig.Consoles)
 			if consoleID <= 0 {
 				return raSyncDoneMsg{gameID: g.ID, err: fmt.Errorf("set ra.consoles[%q] to the RA console ID", g.ConsoleID)}
 			}

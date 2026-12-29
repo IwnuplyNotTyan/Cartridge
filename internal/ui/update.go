@@ -8,6 +8,7 @@ import (
 
 	"cartridge/internal/i18n"
 	"cartridge/internal/library"
+	"cartridge/internal/ra"
 	"cartridge/internal/rom"
 	"cartridge/internal/steam"
 )
@@ -104,7 +105,7 @@ func (m Model) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		var syncCmd tea.Cmd
 		if msg.err == nil {
 			for _, g := range m.games {
-				if g.ID == msg.gameID && (m.raConfig.Games[g.ID] > 0 || m.raConfig.Consoles[g.ConsoleID] > 0) {
+				if g.ID == msg.gameID && (m.raConfig.Games[g.ID] > 0 || ra.ConsoleID(g.ConsoleID, m.raConfig.Consoles) > 0) {
 					syncCmd = m.syncRA(g)
 					break
 				}
