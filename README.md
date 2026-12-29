@@ -178,7 +178,7 @@ go build -o ./bin/cartridge main.go
 ---
 
 ## 📄 License
-[MIT](https://github.com/IwnuplyNotTyan/Hera/blob/main/LICENSE).
+[MIT](https://github.com/IwnuplyNotTyan/Cartridge/blob/main/LICENSE).
 
 <div align="center">
   <h1>Made with ❤️ </h1>
