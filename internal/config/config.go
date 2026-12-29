@@ -401,6 +401,7 @@ func (c Config) ToFile() File {
 		CheatsDir: c.CheatsDir,
 		OpenApps:  &openApps,
 		Steam:     &steam,
+		RA:        c.RA,
 	}
 }
 

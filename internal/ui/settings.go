@@ -22,6 +22,7 @@ const (
 	TabPaths
 	TabSteam
 	TabIcons
+	TabRA
 )
 
 // TabLang is the deprecated alias for the General tab (language used to
@@ -29,7 +30,7 @@ const (
 const TabLang = TabGeneral
 
 // NumSettingsTabs is the tab count (General | Recipes | Paths | Steam | Icons).
-const NumSettingsTabs = 5
+const NumSettingsTabs = 6
 
 // pathEntry binds a label key to a getter/setter over the model.
 type pathEntry struct {
@@ -61,6 +62,8 @@ func tabTitle(t SettingsTab) string {
 		return i18n.T("sett.tab.steam")
 	case TabIcons:
 		return i18n.T("sett.tab.icons")
+	case TabRA:
+		return "RetroAchievements"
 	default:
 		return i18n.T("sett.tab.paths")
 	}
@@ -166,6 +169,7 @@ func (m *Model) persistSettings() error {
 		lang = "auto"
 	}
 	steam := m.steam
+	raCfg := m.raConfig
 	showArt := m.showArt
 	openApps := m.openApps
 	f := config.File{
@@ -180,6 +184,7 @@ func (m *Model) persistSettings() error {
 		CheatsDir: m.cheatsDir,
 		OpenApps:  &openApps,
 		Steam:     &steam,
+		RA:        raCfg,
 	}
 	if err := config.SaveFile(path, f); err != nil {
 		return err

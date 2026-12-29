@@ -577,6 +577,8 @@ func (m Model) mouseLeftSettings(paneX, bodyY int) (tea.Model, tea.Cmd) {
 		return m.mouseSettingsSimple(bodyY-2, len(pathEntries()))
 	case TabIcons:
 		return m.mouseSettingsIcons(bodyY - 2)
+	case TabRA:
+		return m.mouseSettingsSimple(bodyY-2, 2)
 	case TabSteam:
 		return m.mouseSettingsSteam(bodyY - 2)
 	default:
