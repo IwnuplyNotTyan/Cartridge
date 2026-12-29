@@ -19,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"cartridge/internal/rom"
@@ -88,6 +89,9 @@ type Recipe struct {
 	// for it (e.g. RetroArch core display names like "mGBA"), expanding
 	// as {core_name}. Without an entry the core file stem is used.
 	CoreNames map[string]string `json:"core_names,omitempty"`
+	// CoreExtensions maps GOOS names to the core filename extension to use.
+	// The selected core's existing extension is replaced at launch time.
+	CoreExtensions map[string]string `json:"core_extensions,omitempty"`
 }
 
 // OpenEnabled reports whether the recipe launches through `open -W -a`.
@@ -154,12 +158,26 @@ func (r Recipe) CoreFor(console string) (string, error) {
 		}
 		for _, c := range cores {
 			if strings.TrimSpace(c) != "" {
-				return c, nil
+				return r.coreForOS(c), nil
 			}
 		}
 		return "", fmt.Errorf("recipe %q has no cores for console %q", r.Name, console)
 	}
 	return "", fmt.Errorf("recipe %q has no cores for console %q", r.Name, console)
+}
+
+func (r Recipe) coreForOS(core string) string {
+	ext := ""
+	for goos, candidate := range r.CoreExtensions {
+		if strings.EqualFold(goos, runtime.GOOS) {
+			ext = strings.TrimSpace(candidate)
+			break
+		}
+	}
+	if ext == "" {
+		return core
+	}
+	return strings.TrimSuffix(core, filepath.Ext(core)) + ext
 }
 
 // file is the on-disk recipes document.

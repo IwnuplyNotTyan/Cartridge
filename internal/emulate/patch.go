@@ -13,20 +13,21 @@ import (
 // Only non-nil fields are applied; the base recipes file is never rewritten.
 // This guarantees patches never replace a recipe, they only overlay it.
 type RecipePatch struct {
-	Recipe       string               `json:"recipe"`
-	Emulator     *string              `json:"emulator,omitempty"`
-	Open         *bool                `json:"open,omitempty"`
-	Args         *[]string            `json:"args,omitempty"`
-	WorkDir      *string              `json:"workdir,omitempty"`
-	Consoles     *[]string            `json:"consoles,omitempty"`
-	Extensions   *[]string            `json:"extensions,omitempty"`
-	Games        *[]string            `json:"games,omitempty"`
-	Cheats       *Cheats              `json:"cheats,omitempty"`
-	Achievements *Achievements        `json:"achievements,omitempty"`
-	Mods         *Mods                `json:"mods,omitempty"`
-	Note         *string              `json:"note,omitempty"`
-	Cores        *map[string][]string `json:"cores,omitempty"`
-	CoreNames    *map[string]string   `json:"core_names,omitempty"`
+	Recipe         string               `json:"recipe"`
+	Emulator       *string              `json:"emulator,omitempty"`
+	Open           *bool                `json:"open,omitempty"`
+	Args           *[]string            `json:"args,omitempty"`
+	WorkDir        *string              `json:"workdir,omitempty"`
+	Consoles       *[]string            `json:"consoles,omitempty"`
+	Extensions     *[]string            `json:"extensions,omitempty"`
+	Games          *[]string            `json:"games,omitempty"`
+	Cheats         *Cheats              `json:"cheats,omitempty"`
+	Achievements   *Achievements        `json:"achievements,omitempty"`
+	Mods           *Mods                `json:"mods,omitempty"`
+	Note           *string              `json:"note,omitempty"`
+	Cores          *map[string][]string `json:"cores,omitempty"`
+	CoreNames      *map[string]string   `json:"core_names,omitempty"`
+	CoreExtensions *map[string]string   `json:"core_extensions,omitempty"`
 }
 
 type patchFile struct {
@@ -179,6 +180,13 @@ func ApplyPatches(base []Recipe, patches []RecipePatch) []Recipe {
 				np[id] = name
 			}
 			r.CoreNames = np
+		}
+		if p.CoreExtensions != nil {
+			np := make(map[string]string, len(*p.CoreExtensions))
+			for goos, ext := range *p.CoreExtensions {
+				np[goos] = ext
+			}
+			r.CoreExtensions = np
 		}
 	}
 	return out
